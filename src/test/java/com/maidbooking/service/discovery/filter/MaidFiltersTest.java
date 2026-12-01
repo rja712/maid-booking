@@ -1,0 +1,374 @@
+package com.maidbooking.service.discovery.filter;
+
+import com.maidbooking.model.entity.WorkingHours;
+import com.maidbooking.model.entity.Booking;
+import com.maidbooking.model.entity.Maid;
+import com.maidbooking.model.entity.Plan;
+import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingType;
+import com.maidbooking.model.enums.Gender;
+import com.maidbooking.model.enums.ServiceType;
+import com.maidbooking.model.request.SearchMaidsRequest;
+import com.maidbooking.repository.MaidRepository;
+import com.maidbooking.repository.PlanRepository;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.data.jpa.domain.Specification;
+
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@DataJpaTest
+class MaidFiltersTest {
+
+    private static final String LOCALITY = "Testville";
+    private static final LocalDate MONDAY = LocalDate.of(2026, 12, 7);
+    private static final LocalDate SATURDAY = MONDAY.plusDays(5);
+
+    private final List<MaidFilter> filters = List.of(
+            new LocalityFilter(),
+            new ServiceTypeFilter(),
+            new MinRatingFilter(),
+            new MaxPriceFilter(),
+            new GenderFilter(),
+            new WorkingDayFilter(),
+            new WorkingHoursFilter(),
+            new AvailabilityFilter());
+
+    @Autowired
+    private MaidRepository maidRepository;
+
+    @Autowired
+    private PlanRepository planRepository;
+
+    private long governmentIdCounter = 900000000000L;
+
+    @Test
+    void findsOnlyMaidsInRequestedLocalityIgnoringCase() {
+        saveMaid("local");
+        Maid faraway = newMaid("faraway");
+        faraway.setLocality("Otherville");
+        maidRepository.save(faraway);
+
+        List<String> found = search(new SearchMaidsRequest("testville", ServiceType.CLEANING, null, null, null, null, null, null));
+
+        assertThat(found).containsExactly("local");
+    }
+
+    @Test
+    void findsOnlyMaidsWhoOfferRequestedService() {
+        saveMaidOffering("cleaner", ServiceType.CLEANING);
+        saveMaidOffering("cook", ServiceType.COOKING);
+        saveMaidOffering("both", ServiceType.CLEANING, ServiceType.COOKING);
+
+        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.COOKING, null, null, null, null, null, null));
+
+        assertThat(found).containsExactlyInAnyOrder("cook", "both");
+    }
+
+    @Test
+    void skipsMaidsBelowMinimumRating() {
+        saveMaidWithRating("low", 3.9);
+        saveMaidWithRating("exact", 4.0);
+        saveMaidWithRating("high", 4.8);
+
+        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, null, null, 4.0, null, null));
+
+        assertThat(found).containsExactlyInAnyOrder("exact", "high");
+    }
+
+    @Test
+    void skipsMaidsAboveMaximumPrice() {
+        saveMaidWithPrice("cheap", 150);
+        saveMaidWithPrice("exact", 200);
+        saveMaidWithPrice("costly", 300);
+
+        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, null, null, null, BigDecimal.valueOf(200), null));
+
+        assertThat(found).containsExactlyInAnyOrder("cheap", "exact");
+    }
+
+    @Test
+    void findsOnlyMaidsOfPreferredGender() {
+        Maid woman = newMaid("woman");
+        woman.setGender(Gender.FEMALE);
+        maidRepository.save(woman);
+        Maid man = newMaid("man");
+        man.setGender(Gender.MALE);
+        maidRepository.save(man);
+
+        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, null, null, null, null, Gender.MALE));
+
+        assertThat(found).containsExactly("man");
+    }
+
+    @Test
+    void returnsEveryMatchingMaidWhenOptionalFiltersAreNotGiven() {
+        saveMaid("first");
+        saveMaid("second");
+
+        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, null, null, null, null, null));
+
+        assertThat(found).containsExactlyInAnyOrder("first", "second");
+    }
+
+    @Test
+    void findsMaidWhoWorksOnRequestedDate() {
+        saveMaid("weekday-maid");
+
+        List<String> found = search(cleaningRequestOn(MONDAY));
+
+        assertThat(found).containsExactly("weekday-maid");
+    }
+
+    @Test
+    void skipsMaidWhoDoesNotWorkOnRequestedDate() {
+        saveMaid("weekday-maid");
+
+        List<String> found = search(cleaningRequestOn(SATURDAY));
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    void findsMaidForRequestedDateEvenWhenSheHasABookingThatDay() {
+        Maid maid = saveMaid("part-booked");
+        saveBooking(maid, at(10), at(12), BookingStatus.CONFIRMED);
+
+        List<String> found = search(cleaningRequestOn(MONDAY));
+
+        assertThat(found).containsExactly("part-booked");
+    }
+
+    @Test
+    void findsOnlyMaidsWhoseWorkingHoursCoverTheRequestedTime() {
+        Maid morningMaid = newMaid("morning");
+        morningMaid.setWorkingHours(weekdayWorkingHours(9, 17));
+        maidRepository.save(morningMaid);
+        Maid eveningMaid = newMaid("evening");
+        eveningMaid.setWorkingHours(weekdayWorkingHours(14, 20));
+        maidRepository.save(eveningMaid);
+
+        List<String> found = search(cleaningRequestBetween(at(10), at(12)));
+
+        assertThat(found).containsExactly("morning");
+    }
+
+    @Test
+    void skipsMaidWhenRequestedTimeStartsBeforeWorkingHours() {
+        saveMaid("maid");
+
+        List<String> found = search(cleaningRequestBetween(at(8), at(10)));
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    void skipsMaidWhenRequestedTimeEndsAfterWorkingHours() {
+        saveMaid("maid");
+
+        List<String> found = search(cleaningRequestBetween(at(16), at(18)));
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    void skipsMaidWhoDoesNotWorkOnRequestedDay() {
+        saveMaid("maid");
+
+        List<String> found = search(cleaningRequestBetween(SATURDAY.atTime(10, 0), SATURDAY.atTime(12, 0)));
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    void skipsMaidWithConfirmedBookingOverlappingRequestedTime() {
+        Maid maid = saveMaid("maid");
+        saveBooking(maid, at(10), at(12), BookingStatus.CONFIRMED);
+
+        List<String> found = search(cleaningRequestBetween(at(11), at(13)));
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    void skipsMaidWithPendingPaymentBookingOverlappingRequestedTime() {
+        Maid maid = saveMaid("maid");
+        saveBooking(maid, at(10), at(12), BookingStatus.PENDING_PAYMENT);
+
+        List<String> found = search(cleaningRequestBetween(at(11), at(13)));
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
+    void keepsMaidWhenHerBookingEndsExactlyWhenRequestedTimeStarts() {
+        Maid maid = saveMaid("maid");
+        saveBooking(maid, at(10), at(12), BookingStatus.CONFIRMED);
+
+        List<String> found = search(cleaningRequestBetween(at(12), at(14)));
+
+        assertThat(found).containsExactly("maid");
+    }
+
+    @Test
+    void keepsMaidWhenHerBookingStartsExactlyWhenRequestedTimeEnds() {
+        Maid maid = saveMaid("maid");
+        saveBooking(maid, at(12), at(14), BookingStatus.CONFIRMED);
+
+        List<String> found = search(cleaningRequestBetween(at(10), at(12)));
+
+        assertThat(found).containsExactly("maid");
+    }
+
+    @Test
+    void keepsMaidWhoseOverlappingBookingIsCancelled() {
+        Maid maid = saveMaid("maid");
+        saveBooking(maid, at(10), at(12), BookingStatus.CANCELLED);
+
+        List<String> found = search(cleaningRequestBetween(at(11), at(13)));
+
+        assertThat(found).containsExactly("maid");
+    }
+
+    @Test
+    void keepsMaidWhenOnlyAnotherMaidIsBooked() {
+        Maid busyMaid = saveMaid("busy");
+        saveMaid("free");
+        saveBooking(busyMaid, at(10), at(12), BookingStatus.CONFIRMED);
+
+        List<String> found = search(cleaningRequestBetween(at(11), at(13)));
+
+        assertThat(found).containsExactly("free");
+    }
+
+    @Test
+    void skipsMaidWhenOneBookingOfARecurringPlanOverlaps() {
+        Maid maid = saveMaid("maid");
+        LocalDate wednesday = MONDAY.plusDays(2);
+        LocalDate tuesday = MONDAY.plusDays(1);
+        Booking mondayBooking = newBooking(at(10), at(12), BookingStatus.CONFIRMED);
+        Booking wednesdayBooking = newBooking(wednesday.atTime(10, 0), wednesday.atTime(12, 0), BookingStatus.CONFIRMED);
+        planRepository.save(newPlan(maid, BookingType.RECURRING, List.of(mondayBooking, wednesdayBooking)));
+
+        List<String> wednesdaySearch = search(cleaningRequestBetween(wednesday.atTime(10, 0), wednesday.atTime(12, 0)));
+        List<String> tuesdaySearch = search(cleaningRequestBetween(tuesday.atTime(10, 0), tuesday.atTime(12, 0)));
+
+        assertThat(wednesdaySearch).isEmpty();
+        assertThat(tuesdaySearch).containsExactly("maid");
+    }
+
+    @Test
+    void appliesAllFiltersTogether() {
+        saveMaid("match");
+        saveMaidOffering("wrong-service", ServiceType.COOKING);
+        saveMaidWithRating("low-rating", 3.0);
+        Maid bookedMaid = saveMaid("booked");
+        saveBooking(bookedMaid, at(10), at(12), BookingStatus.CONFIRMED);
+
+        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, at(11), at(13), 4.0, null, null));
+
+        assertThat(found).containsExactly("match");
+    }
+
+    private List<String> search(SearchMaidsRequest request) {
+        Specification<Maid> specification = Specification.allOf(filters.stream()
+                .map(filter -> filter.toSpecification(request))
+                .toList());
+        return maidRepository.findAll(specification).stream().map(Maid::getName).toList();
+    }
+
+    private SearchMaidsRequest cleaningRequestBetween(LocalDateTime start, LocalDateTime end) {
+        return new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, start, end, null, null, null);
+    }
+
+    private SearchMaidsRequest cleaningRequestOn(LocalDate date) {
+        return new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, date, null, null, null, null, null);
+    }
+
+    private LocalDateTime at(int hour) {
+        return MONDAY.atTime(hour, 0);
+    }
+
+    private Maid newMaid(String name) {
+        Maid maid = new Maid();
+        maid.setGovernmentId(String.valueOf(++governmentIdCounter));
+        maid.setName(name);
+        maid.setGender(Gender.FEMALE);
+        maid.setLocality(LOCALITY);
+        maid.setPricePerHour(BigDecimal.valueOf(200));
+        maid.setRating(4.0);
+        maid.setServiceTypes(new HashSet<>(Set.of(ServiceType.CLEANING)));
+        maid.setWorkingHours(weekdayWorkingHours(9, 17));
+        return maid;
+    }
+
+    private Maid saveMaid(String name) {
+        return maidRepository.save(newMaid(name));
+    }
+
+    private void saveMaidOffering(String name, ServiceType... serviceTypes) {
+        Maid maid = newMaid(name);
+        maid.setServiceTypes(new HashSet<>(Set.of(serviceTypes)));
+        maidRepository.save(maid);
+    }
+
+    private void saveMaidWithRating(String name, double rating) {
+        Maid maid = newMaid(name);
+        maid.setRating(rating);
+        maidRepository.save(maid);
+    }
+
+    private void saveMaidWithPrice(String name, int pricePerHour) {
+        Maid maid = newMaid(name);
+        maid.setPricePerHour(BigDecimal.valueOf(pricePerHour));
+        maidRepository.save(maid);
+    }
+
+    private List<WorkingHours> weekdayWorkingHours(int fromHour, int toHour) {
+        return EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY).stream()
+                .map(day -> new WorkingHours(day, LocalTime.of(fromHour, 0), LocalTime.of(toHour, 0)))
+                .toList();
+    }
+
+    private void saveBooking(Maid maid, LocalDateTime start, LocalDateTime end, BookingStatus status) {
+        planRepository.save(newPlan(maid, BookingType.SCHEDULED, List.of(newBooking(start, end, status))));
+    }
+
+    private Plan newPlan(Maid maid, BookingType bookingType, List<Booking> bookings) {
+        Plan plan = new Plan();
+        plan.setId(UUID.randomUUID().toString());
+        plan.setCustomerId("customer-1");
+        plan.setMaidId(maid.getId());
+        plan.setServiceType(ServiceType.CLEANING);
+        plan.setBookingType(bookingType);
+        plan.setStatus(BookingStatus.CONFIRMED);
+        plan.setCronExpression("0 0 9 * * MON");
+        plan.setStartDate(MONDAY);
+        plan.setEndDate(MONDAY);
+        plan.setCreatedAt(LocalDateTime.now());
+        plan.setBookings(bookings);
+        return plan;
+    }
+
+    private Booking newBooking(LocalDateTime start, LocalDateTime end, BookingStatus status) {
+        Booking booking = new Booking();
+        booking.setId(UUID.randomUUID().toString());
+        booking.setStartTime(start);
+        booking.setEndTime(end);
+        booking.setAmount(BigDecimal.valueOf(400));
+        booking.setStatus(status);
+        return booking;
+    }
+}

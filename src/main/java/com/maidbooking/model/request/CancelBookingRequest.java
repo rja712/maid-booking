@@ -2,5 +2,9 @@ package com.maidbooking.model.request;
 
 import com.maidbooking.model.enums.CancellationScope;
 
-public record CancelBookingRequest(CancellationScope scope, String reason) {
+public record CancelBookingRequest(
+
+        CancellationScope scope,
+
+        String reason) {
 }

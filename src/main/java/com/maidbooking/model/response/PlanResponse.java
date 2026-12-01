@@ -7,11 +7,18 @@ import com.maidbooking.model.enums.ServiceType;
 import java.util.List;
 
 public record PlanResponse(
+
         String id,
+
         String customerId,
-        String maidId,
+
+        Long maidId,
+
         ServiceType serviceType,
+
         BookingType bookingType,
+
         BookingStatus status,
+
         List<BookingResponse> bookings) {
 }

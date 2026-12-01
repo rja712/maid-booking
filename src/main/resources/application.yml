@@ -18,4 +18,5 @@ spring:
       ddl-auto: validate
   mvc:
     format:
+      date: iso
       date-time: iso

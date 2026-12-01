@@ -9,6 +9,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import lombok.Getter;
@@ -24,7 +26,10 @@ import java.util.Set;
 public class Maid {
 
     @Id
-    private String id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    private String governmentId;
 
     private String name;
 
@@ -44,6 +49,6 @@ public class Maid {
     private Set<ServiceType> serviceTypes;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "maid_availability_window", joinColumns = @JoinColumn(name = "maid_id"))
-    private List<AvailabilityWindow> availabilityWindows;
+    @CollectionTable(name = "maid_working_hours", joinColumns = @JoinColumn(name = "maid_id"))
+    private List<WorkingHours> workingHours;
 }

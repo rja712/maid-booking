@@ -1,5 +1,6 @@
 CREATE TABLE maid (
-    id              VARCHAR(36)   PRIMARY KEY,
+    id              BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    government_id   VARCHAR(12)   NOT NULL UNIQUE,
     name            VARCHAR(100)  NOT NULL,
     gender          VARCHAR(20)   NOT NULL,
     locality        VARCHAR(100)  NOT NULL,

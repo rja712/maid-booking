@@ -16,7 +16,7 @@ import java.time.LocalTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class AvailabilityWindow {
+public class WorkingHours {
 
     @Enumerated(EnumType.STRING)
     private DayOfWeek dayOfWeek;

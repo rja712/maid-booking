@@ -4,7 +4,6 @@ import com.maidbooking.model.enums.BookingStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import jakarta.persistence.CascadeType;
-import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -14,6 +13,7 @@ import jakarta.persistence.OneToMany;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -27,7 +27,7 @@ public class Plan {
 
     private String customerId;
 
-    private String maidId;
+    private Long maidId;
 
     @Enumerated(EnumType.STRING)
     private ServiceType serviceType;
@@ -38,11 +38,14 @@ public class Plan {
     @Enumerated(EnumType.STRING)
     private BookingStatus status;
 
-    @Embedded
-    private RecurrenceRule recurrenceRule;
+    private String cronExpression;
+
+    private LocalDate startDate;
+
+    private LocalDate endDate;
 
     @OneToMany(cascade = CascadeType.ALL)
-    @JoinColumn(name = "plan_id")
+    @JoinColumn(name = "plan_id", nullable = false)
     private List<Booking> bookings;
 
     private LocalDateTime createdAt;

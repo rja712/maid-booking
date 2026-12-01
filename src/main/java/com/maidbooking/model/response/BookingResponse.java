@@ -6,9 +6,14 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 public record BookingResponse(
+
         String id,
+
         LocalDateTime startTime,
+
         LocalDateTime endTime,
+
         BigDecimal amount,
+
         BookingStatus status) {
 }
