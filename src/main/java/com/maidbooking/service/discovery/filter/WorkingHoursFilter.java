@@ -18,9 +18,7 @@ public class WorkingHoursFilter implements MaidFilter {
         return (maid, query, builder) -> {
 
             query.distinct(true);
-
             Join<Maid, WorkingHours> hours = maid.join("workingHours");
-
             return builder.and(
                     builder.equal(hours.get("dayOfWeek"), request.startTime().getDayOfWeek()),
                     builder.lessThanOrEqualTo(hours.get("startTime"), request.startTime().toLocalTime()),

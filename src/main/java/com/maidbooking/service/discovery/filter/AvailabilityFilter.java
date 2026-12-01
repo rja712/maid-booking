@@ -30,6 +30,7 @@ public class AvailabilityFilter implements MaidFilter {
         LocalDateTime requestedEnd = request.endTime();
 
         return (maid, query, builder) -> {
+
             Subquery<Long> bookedMaidIds = query.subquery(Long.class);
             Root<Plan> plan = bookedMaidIds.from(Plan.class);
             Join<Plan, Booking> booking = plan.join("bookings");

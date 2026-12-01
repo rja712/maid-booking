@@ -17,9 +17,11 @@ public class MaidOnboardingService {
     private final MaidMapper maidMapper;
 
     public MaidResponse addMaid(AddMaidRequest request) {
+
         if (maidRepository.existsByGovernmentId(request.governmentId())) {
             throw new ConflictException("a maid with this governmentId is already onboarded");
         }
+
         Maid maid = maidRepository.save(maidMapper.toEntity(request));
         return maidMapper.toResponse(maid);
     }
