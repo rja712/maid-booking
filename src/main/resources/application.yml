@@ -1,0 +1,14 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: maid-booking
+  datasource:
+    url: jdbc:h2:file:./data/maid-booking;AUTO_SERVER=TRUE
+    username: sa
+    password:
+  flyway:
+    enabled: true
+    clean-disabled: false
+    locations: classpath:db/migration
