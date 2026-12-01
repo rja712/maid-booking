@@ -12,3 +12,10 @@ spring:
     enabled: true
     clean-disabled: false
     locations: classpath:db/migration
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  mvc:
+    format:
+      date-time: iso

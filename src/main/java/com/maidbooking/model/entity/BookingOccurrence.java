@@ -1,34 +1,34 @@
 package com.maidbooking.model.entity;
 
 import com.maidbooking.model.enums.BookingStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
+@Entity
+@Getter
+@Setter
 public class BookingOccurrence {
 
+    @Id
     private String id;
+
+    @Column(name = "booking_id", insertable = false, updatable = false)
     private String bookingId;
+
     private LocalDateTime startTime;
+
     private LocalDateTime endTime;
+
     private BigDecimal amount;
+
+    @Enumerated(EnumType.STRING)
     private BookingStatus status;
-
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-
-    public String getBookingId() { return bookingId; }
-    public void setBookingId(String bookingId) { this.bookingId = bookingId; }
-
-    public LocalDateTime getStartTime() { return startTime; }
-    public void setStartTime(LocalDateTime startTime) { this.startTime = startTime; }
-
-    public LocalDateTime getEndTime() { return endTime; }
-    public void setEndTime(LocalDateTime endTime) { this.endTime = endTime; }
-
-    public BigDecimal getAmount() { return amount; }
-    public void setAmount(BigDecimal amount) { this.amount = amount; }
-
-    public BookingStatus getStatus() { return status; }
-    public void setStatus(BookingStatus status) { this.status = status; }
 }
