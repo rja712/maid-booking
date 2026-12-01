@@ -12,7 +12,7 @@ public record AddMaidRequest(
         String name,
         Gender gender,
         String locality,
-        Set<ServiceType> skills,
+        Set<ServiceType> serviceTypes,
         BigDecimal pricePerHour,
         List<AvailabilityWindow> availabilityWindows) {
 }

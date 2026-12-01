@@ -5,7 +5,7 @@ INSERT INTO maid (id, name, gender, locality, price_per_hour, rating) VALUES
     ('maid-004', 'Divya',  'FEMALE', 'HSR Layout',  180.00, 3.9),
     ('maid-005', 'Esha',   'FEMALE', 'Koramangala', 220.00, 4.6);
 
-INSERT INTO maid_skill (maid_id, service_type) VALUES
+INSERT INTO maid_service_type (maid_id, service_type) VALUES
     ('maid-001', 'CLEANING'),
     ('maid-001', 'DISHWASHING'),
     ('maid-002', 'CLEANING'),

@@ -13,6 +13,6 @@ public class ServiceTypeFilter implements MaidFilter {
         if (request.serviceType() == null) {
             return noCondition();
         }
-        return (maid, query, builder) -> builder.isMember(request.serviceType(), maid.get("skills"));
+        return (maid, query, builder) -> builder.isMember(request.serviceType(), maid.get("serviceTypes"));
     }
 }

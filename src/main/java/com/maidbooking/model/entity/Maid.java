@@ -38,10 +38,10 @@ public class Maid {
     private double rating;
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "maid_skill", joinColumns = @JoinColumn(name = "maid_id"))
+    @CollectionTable(name = "maid_service_type", joinColumns = @JoinColumn(name = "maid_id"))
     @Column(name = "service_type")
     @Enumerated(EnumType.STRING)
-    private Set<ServiceType> skills;
+    private Set<ServiceType> serviceTypes;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "maid_availability_window", joinColumns = @JoinColumn(name = "maid_id"))

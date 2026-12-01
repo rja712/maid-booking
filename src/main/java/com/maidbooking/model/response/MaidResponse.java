@@ -13,7 +13,7 @@ public record MaidResponse(
         String name,
         Gender gender,
         String locality,
-        Set<ServiceType> skills,
+        Set<ServiceType> serviceTypes,
         BigDecimal pricePerHour,
         double rating,
         List<AvailabilityWindow> availabilityWindows) {
