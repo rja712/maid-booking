@@ -7,11 +7,11 @@ import java.math.BigDecimal;
 
 public record PaymentResponse(
 
-        String id,
+        Long id,
 
-        String planId,
+        Long planId,
 
-        String bookingId,
+        Long bookingId,
 
         PaymentMethod method,
 

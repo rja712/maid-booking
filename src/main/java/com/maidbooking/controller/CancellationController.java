@@ -13,7 +13,8 @@ import org.springframework.web.bind.annotation.RestController;
 public class CancellationController {
 
     @PostMapping
-    public CancellationResponse cancelBooking(@PathVariable String planId, @RequestBody CancelBookingRequest request) {
+    public CancellationResponse cancelBooking(@PathVariable Long planId,
+                                              @RequestBody CancelBookingRequest request) {
         throw new UnsupportedOperationException("TODO");
     }
 }

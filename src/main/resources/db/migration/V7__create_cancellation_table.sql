@@ -1,7 +1,7 @@
 CREATE TABLE cancellation (
-    id             VARCHAR(36)   PRIMARY KEY,
-    plan_id        VARCHAR(36)   NOT NULL,
-    booking_id     VARCHAR(36),
+    id             BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    plan_id        BIGINT        NOT NULL,
+    booking_id     BIGINT,
     scope          VARCHAR(30)   NOT NULL,
     refund_amount  DECIMAL(10,2) NOT NULL,
     reason         VARCHAR(255),

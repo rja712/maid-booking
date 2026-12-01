@@ -5,6 +5,8 @@ import com.maidbooking.model.enums.PaymentStatus;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import lombok.Getter;
 import lombok.Setter;
@@ -18,11 +20,12 @@ import java.time.LocalDateTime;
 public class Payment {
 
     @Id
-    private String id;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    private String planId;
+    private Long planId;
 
-    private String bookingId;
+    private Long bookingId;
 
     @Enumerated(EnumType.STRING)
     private PaymentMethod method;

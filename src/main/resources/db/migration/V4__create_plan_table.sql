@@ -1,5 +1,5 @@
 CREATE TABLE plan (
-    id               VARCHAR(36)  PRIMARY KEY,
+    id               BIGINT       AUTO_INCREMENT PRIMARY KEY,
     customer_id      VARCHAR(36)  NOT NULL,
     maid_id          BIGINT       NOT NULL,
     service_type     VARCHAR(30)  NOT NULL,

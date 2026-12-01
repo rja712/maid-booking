@@ -25,7 +25,6 @@ import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -348,7 +347,6 @@ class MaidFiltersTest {
 
     private Plan newPlan(Maid maid, BookingType bookingType, List<Booking> bookings) {
         Plan plan = new Plan();
-        plan.setId(UUID.randomUUID().toString());
         plan.setCustomerId("customer-1");
         plan.setMaidId(maid.getId());
         plan.setServiceType(ServiceType.CLEANING);
@@ -364,7 +362,6 @@ class MaidFiltersTest {
 
     private Booking newBooking(LocalDateTime start, LocalDateTime end, BookingStatus status) {
         Booking booking = new Booking();
-        booking.setId(UUID.randomUUID().toString());
         booking.setStartTime(start);
         booking.setEndTime(end);
         booking.setAmount(BigDecimal.valueOf(400));

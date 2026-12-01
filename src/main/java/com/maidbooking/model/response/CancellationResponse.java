@@ -6,11 +6,11 @@ import java.math.BigDecimal;
 
 public record CancellationResponse(
 
-        String id,
+        Long id,
 
-        String planId,
+        Long planId,
 
-        String bookingId,
+        Long bookingId,
 
         CancellationScope scope,
 

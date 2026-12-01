@@ -7,7 +7,7 @@ import java.time.LocalDateTime;
 
 public record BookingResponse(
 
-        String id,
+        Long id,
 
         LocalDateTime startTime,
 

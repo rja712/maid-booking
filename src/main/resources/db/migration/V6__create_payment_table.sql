@@ -1,7 +1,7 @@
 CREATE TABLE payment (
-    id          VARCHAR(36)   PRIMARY KEY,
-    plan_id     VARCHAR(36)   NOT NULL,
-    booking_id  VARCHAR(36)   NOT NULL,
+    id          BIGINT        AUTO_INCREMENT PRIMARY KEY,
+    plan_id     BIGINT        NOT NULL,
+    booking_id  BIGINT        NOT NULL,
     method      VARCHAR(20)   NOT NULL,
     amount      DECIMAL(10,2) NOT NULL,
     status      VARCHAR(20)   NOT NULL,

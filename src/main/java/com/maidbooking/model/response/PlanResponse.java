@@ -8,7 +8,7 @@ import java.util.List;
 
 public record PlanResponse(
 
-        String id,
+        Long id,
 
         String customerId,
 
