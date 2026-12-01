@@ -6,8 +6,8 @@ import java.math.BigDecimal;
 
 public record CancellationResponse(
         String id,
+        String planId,
         String bookingId,
-        String occurrenceId,
         CancellationScope scope,
         BigDecimal refundAmount) {
 }

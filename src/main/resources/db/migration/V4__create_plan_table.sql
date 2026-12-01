@@ -1,4 +1,4 @@
-CREATE TABLE booking (
+CREATE TABLE plan (
     id                      VARCHAR(36) PRIMARY KEY,
     customer_id             VARCHAR(36) NOT NULL,
     maid_id                 VARCHAR(36) NOT NULL,

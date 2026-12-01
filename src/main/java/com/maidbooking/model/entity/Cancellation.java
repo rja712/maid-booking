@@ -19,9 +19,9 @@ public class Cancellation {
     @Id
     private String id;
 
-    private String bookingId;
+    private String planId;
 
-    private String occurrenceId;
+    private String bookingId;
 
     @Enumerated(EnumType.STRING)
     private CancellationScope scope;

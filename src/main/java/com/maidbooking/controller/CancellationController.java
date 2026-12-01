@@ -9,11 +9,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/bookings/{bookingId}/cancellations")
+@RequestMapping("/api/plans/{planId}/cancellations")
 public class CancellationController {
 
     @PostMapping
-    public CancellationResponse cancelBooking(@PathVariable String bookingId, @RequestBody CancelBookingRequest request) {
+    public CancellationResponse cancelBooking(@PathVariable String planId, @RequestBody CancelBookingRequest request) {
         throw new UnsupportedOperationException("TODO");
     }
 }

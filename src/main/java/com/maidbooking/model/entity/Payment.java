@@ -20,9 +20,9 @@ public class Payment {
     @Id
     private String id;
 
-    private String bookingId;
+    private String planId;
 
-    private String occurrenceId;
+    private String bookingId;
 
     @Enumerated(EnumType.STRING)
     private PaymentMethod method;

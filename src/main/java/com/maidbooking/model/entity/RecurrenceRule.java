@@ -26,7 +26,7 @@ import java.util.Set;
 public class RecurrenceRule {
 
     @ElementCollection(fetch = FetchType.EAGER)
-    @CollectionTable(name = "booking_recurrence_day", joinColumns = @JoinColumn(name = "booking_id"))
+    @CollectionTable(name = "plan_recurrence_day", joinColumns = @JoinColumn(name = "plan_id"))
     @Column(name = "day_of_week")
     @Enumerated(EnumType.STRING)
     private Set<DayOfWeek> daysOfWeek;

@@ -1,17 +1,14 @@
 package com.maidbooking.model.response;
 
 import com.maidbooking.model.enums.BookingStatus;
-import com.maidbooking.model.enums.BookingType;
-import com.maidbooking.model.enums.ServiceType;
 
-import java.util.List;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 
 public record BookingResponse(
         String id,
-        String customerId,
-        String maidId,
-        ServiceType serviceType,
-        BookingType bookingType,
-        BookingStatus status,
-        List<BookingOccurrenceResponse> occurrences) {
+        LocalDateTime startTime,
+        LocalDateTime endTime,
+        BigDecimal amount,
+        BookingStatus status) {
 }

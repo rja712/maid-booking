@@ -7,8 +7,8 @@ import java.math.BigDecimal;
 
 public record PaymentResponse(
         String id,
+        String planId,
         String bookingId,
-        String occurrenceId,
         PaymentMethod method,
         BigDecimal amount,
         PaymentStatus status) {
