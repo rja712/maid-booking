@@ -155,8 +155,8 @@ class BookingPlanRepositoryTest {
     }
 
     private void expireOverdueHolds() {
-        bookingPlanRepository.expireOverdueHolds(NOW);
-        bookingPlanRepository.expireVisitsOfExpiredPlans();
+        bookingPlanRepository.markBookingPlanExpired(NOW);
+        bookingPlanRepository.markBookingVisitExpired();
     }
 
     private BookingPlan planOfTestMaid() {
@@ -167,7 +167,7 @@ class BookingPlanRepositoryTest {
     }
 
     private boolean overlapExists(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
-        return bookingPlanRepository.countVisitsByMaidIdOverlappingTimeRange(maid.getId(), startTime, endTime, NOW) > 0;
+        return bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(maid.getId(), startTime, endTime, NOW) > 0;
     }
 
     private void saveVisit(Maid maid, LocalDateTime startTime, LocalDateTime endTime, BookingVisitStatus status) {
