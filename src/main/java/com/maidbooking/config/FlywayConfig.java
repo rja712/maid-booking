@@ -10,7 +10,6 @@ public class FlywayConfig {
     @Bean
     public FlywayMigrationStrategy flywayMigrationStrategy() {
         return flyway -> {
-            // TODO: repair & clean - to be removed before final submission
             flyway.repair();
             flyway.clean();
             flyway.migrate();

@@ -190,6 +190,33 @@ class MaidBookingFlowTest {
     }
 
     @Test
+    void brokenJsonGetsAReadableMessage() throws Exception {
+        mockMvc.perform(post("/api/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"customerId\": \"customer-1\","))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("request body is not valid JSON"));
+    }
+
+    @Test
+    void unknownValueInBodyListsTheAllowedValues() throws Exception {
+        mockMvc.perform(post("/api/bookings")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"customerId\":\"customer-1\",\"maidId\":1,\"serviceType\":\"CLEANING\",\"bookingType\":\"MONTHLY\",\"durationInMinutes\":60}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("bookingType has an invalid value MONTHLY, allowed values are [INSTANT, SCHEDULED, RECURRING]"));
+    }
+
+    @Test
+    void unknownValueInSearchListsTheAllowedValues() throws Exception {
+        mockMvc.perform(get("/api/maids/search")
+                        .param("locality", "Koramangala")
+                        .param("serviceType", "GARDENING"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("serviceType has an invalid value GARDENING, allowed values are [CLEANING, COOKING, DISHWASHING]"));
+    }
+
+    @Test
     void onlyOneOfManySimultaneousBookingsForTheSameSlotWins() throws Exception {
         long maidId = onboardMaid("Concurrent");
         BookMaidRequest request = new BookMaidRequest("customer-1", maidId, ServiceType.CLEANING, BookingType.SCHEDULED, MONDAY_10_AM, 60, null, null);

@@ -1,16 +1,23 @@
 package com.maidbooking.exception;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.maidbooking.model.response.ErrorResponse;
+import org.springframework.beans.TypeMismatchException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
+import org.springframework.validation.FieldError;
 import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.util.Arrays;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
@@ -70,11 +77,55 @@ public class GlobalExceptionHandler {
 
         String message = exception.getAllErrors()
                 .stream()
-                .map(ObjectError::getDefaultMessage)
+                .map(this::messageOf)
                 .collect(Collectors.joining(", "));
 
         return ResponseEntity
                 .badRequest()
                 .body(new ErrorResponse(message));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleUnreadableBody(HttpMessageNotReadableException exception) {
+
+        String message = "request body is not valid JSON";
+
+        if (exception.getCause() instanceof InvalidFormatException invalidFormat) {
+            String field = invalidFormat.getPath()
+                    .stream()
+                    .map(JsonMappingException.Reference::getFieldName)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.joining("."));
+            message = invalidValueMessage(field, invalidFormat.getValue(), invalidFormat.getTargetType());
+        }
+
+        return ResponseEntity
+                .badRequest()
+                .body(new ErrorResponse(message));
+    }
+
+    private String messageOf(ObjectError error) {
+
+        boolean isWrongType = error instanceof FieldError fieldError && fieldError.contains(TypeMismatchException.class);
+        if (!isWrongType) {
+            return error.getDefaultMessage();
+        }
+
+        FieldError fieldError = (FieldError) error;
+        Class<?> requiredType = fieldError.unwrap(TypeMismatchException.class).getRequiredType();
+
+        return invalidValueMessage(fieldError.getField(), fieldError.getRejectedValue(), requiredType);
+    }
+
+    private String invalidValueMessage(String field, Object value, Class<?> requiredType) {
+
+        String message = field + " has an invalid value " + value;
+
+        boolean isEnum = requiredType != null && requiredType.isEnum();
+        if (isEnum) {
+            message = message + ", allowed values are " + Arrays.toString(requiredType.getEnumConstants());
+        }
+
+        return message;
     }
 }
