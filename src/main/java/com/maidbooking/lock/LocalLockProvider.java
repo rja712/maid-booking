@@ -1,6 +1,6 @@
 package com.maidbooking.lock;
 
-import com.maidbooking.exception.LockUnavailableException;
+import com.maidbooking.exception.LockBusyException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -28,7 +28,7 @@ public class LocalLockProvider implements LockProvider {
         ReentrantLock lock = locks.computeIfAbsent(key, newKey -> new ReentrantLock(true));
         boolean acquired = tryAcquire(lock);
         if (!acquired) {
-            throw new LockUnavailableException(key + " is busy, please try again");
+            throw new LockBusyException(key + " is busy, please try again");
         }
     }
 

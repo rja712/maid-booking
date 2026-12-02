@@ -4,13 +4,11 @@ import com.maidbooking.model.enums.BookingStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.service.booking.strategy.PlanDraft;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -50,16 +48,16 @@ public class Plan {
 
     private LocalDateTime createdAt;
 
-    public Plan(BookMaidRequest request, PlanDraft draft, BigDecimal pricePerHour) {
+    public Plan(BookMaidRequest request, String cronExpression, LocalDate startDate, LocalDate endDate, List<Booking> bookings) {
         this.customerId = request.customerId();
         this.maidId = request.maidId();
         this.serviceType = request.serviceType();
         this.bookingType = request.bookingType();
         this.status = BookingStatus.PENDING_PAYMENT;
-        this.cronExpression = draft.cronExpression();
-        this.startDate = draft.startDate();
-        this.endDate = draft.endDate();
-        this.bookings = draft.startTimes().stream().map(startTime -> new Booking(startTime, request.durationInMinutes(), pricePerHour)).toList();
+        this.cronExpression = cronExpression;
+        this.startDate = startDate;
+        this.endDate = endDate;
+        this.bookings = bookings;
         this.createdAt = LocalDateTime.now();
     }
 }

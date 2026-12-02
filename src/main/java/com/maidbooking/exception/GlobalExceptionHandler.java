@@ -34,8 +34,8 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(exception.getMessage()));
     }
 
-    @ExceptionHandler(LockUnavailableException.class)
-    public ResponseEntity<ErrorResponse> handleLockUnavailable(LockUnavailableException exception) {
+    @ExceptionHandler(LockBusyException.class)
+    public ResponseEntity<ErrorResponse> handleLockBusy(LockBusyException exception) {
         return ResponseEntity
                 .status(HttpStatus.CONFLICT)
                 .body(new ErrorResponse(exception.getMessage()));
