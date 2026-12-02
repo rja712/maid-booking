@@ -36,13 +36,12 @@ public class Payment {
 
     private LocalDateTime createdAt;
 
-    public Payment(BookingPlan bookingPlan, PaymentMethod method, String idempotencyKey, String gatewayReference) {
+    public Payment(BookingPlan bookingPlan, PaymentMethod method, String idempotencyKey) {
         this.bookingPlanId = bookingPlan.getId();
         this.method = method;
         this.amount = bookingPlan.getTotalAmount();
-        this.status = PaymentStatus.SUCCESS;
+        this.status = PaymentStatus.PENDING;
         this.idempotencyKey = idempotencyKey;
-        this.gatewayReference = gatewayReference;
         this.createdAt = LocalDateTime.now();
     }
 }

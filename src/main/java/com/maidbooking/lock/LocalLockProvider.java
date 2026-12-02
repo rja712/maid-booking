@@ -19,7 +19,7 @@ public class LocalLockProvider implements LockProvider {
     private Duration waitTimeout;
 
     @Override
-    public LockType type() {
+    public LockType getLockType() {
         return LockType.LOCAL;
     }
 

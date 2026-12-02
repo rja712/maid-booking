@@ -25,7 +25,7 @@ public class InstantBookingStrategy extends BookingStrategy {
     private final PricingStrategyFactory pricingStrategyFactory;
 
     @Override
-    public BookingType type() {
+    public BookingType getBookingType() {
         return BookingType.INSTANT;
     }
 

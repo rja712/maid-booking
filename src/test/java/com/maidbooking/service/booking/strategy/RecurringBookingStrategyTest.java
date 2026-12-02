@@ -58,7 +58,7 @@ class RecurringBookingStrategyTest {
 
     @Test
     void typeIsRecurring() {
-        assertThat(strategy.type()).isEqualTo(BookingType.RECURRING);
+        assertThat(strategy.getBookingType()).isEqualTo(BookingType.RECURRING);
     }
 
     @Test

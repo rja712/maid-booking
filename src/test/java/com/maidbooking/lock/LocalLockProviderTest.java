@@ -24,7 +24,7 @@ class LocalLockProviderTest {
 
     @Test
     void typeIsLocal() {
-        assertThat(lockProvider.type()).isEqualTo(LockType.LOCAL);
+        assertThat(lockProvider.getLockType()).isEqualTo(LockType.LOCAL);
     }
 
     @Test

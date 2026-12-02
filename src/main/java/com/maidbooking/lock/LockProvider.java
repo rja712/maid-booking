@@ -2,7 +2,7 @@ package com.maidbooking.lock;
 
 public interface LockProvider {
 
-    LockType type();
+    LockType getLockType();
 
     void lock(String key);
 

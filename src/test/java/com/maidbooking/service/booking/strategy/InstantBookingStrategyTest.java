@@ -50,7 +50,7 @@ class InstantBookingStrategyTest {
 
     @Test
     void typeIsInstant() {
-        assertThat(strategy.type()).isEqualTo(BookingType.INSTANT);
+        assertThat(strategy.getBookingType()).isEqualTo(BookingType.INSTANT);
     }
 
     @Test

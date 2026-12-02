@@ -15,7 +15,7 @@ public class BookingStrategyFactory {
 
     public BookingStrategy getStrategy(BookingType bookingType) {
         return strategies.stream()
-                .filter(strategy -> strategy.type() == bookingType)
+                .filter(strategy -> strategy.getBookingType() == bookingType)
                 .findFirst()
                 .orElseThrow(() -> new InvalidRequestException("booking type " + bookingType + " is not supported"));
     }

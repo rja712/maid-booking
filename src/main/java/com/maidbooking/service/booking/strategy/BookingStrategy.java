@@ -18,7 +18,7 @@ public abstract class BookingStrategy {
     @Value("${booking.hold.ttl}")
     private Duration holdTtl;
 
-    public abstract BookingType type();
+    public abstract BookingType getBookingType();
 
     public abstract BookingPlan prepareBookingPlan(BookMaidRequest request, Maid maid);
 

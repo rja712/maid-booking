@@ -31,7 +31,7 @@ public class RecurringBookingStrategy extends BookingStrategy {
     private int maxVisits;
 
     @Override
-    public BookingType type() {
+    public BookingType getBookingType() {
         return BookingType.RECURRING;
     }
 

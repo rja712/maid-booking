@@ -12,7 +12,7 @@ public class LockProviderFactory {
 
     public LockProviderFactory(List<LockProvider> providers, @Value("${booking.lock.type}") LockType type) {
         this.activeProvider = providers.stream()
-                .filter(provider -> provider.type() == type)
+                .filter(provider -> provider.getLockType() == type)
                 .findFirst()
                 .orElseThrow(() -> new IllegalStateException("no lock provider found for type " + type));
     }

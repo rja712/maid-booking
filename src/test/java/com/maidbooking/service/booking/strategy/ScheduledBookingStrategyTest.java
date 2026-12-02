@@ -53,7 +53,7 @@ class ScheduledBookingStrategyTest {
 
     @Test
     void typeIsScheduled() {
-        assertThat(strategy.type()).isEqualTo(BookingType.SCHEDULED);
+        assertThat(strategy.getBookingType()).isEqualTo(BookingType.SCHEDULED);
     }
 
     @Test
