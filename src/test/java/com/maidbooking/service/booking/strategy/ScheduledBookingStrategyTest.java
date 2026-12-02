@@ -1,6 +1,7 @@
 package com.maidbooking.service.booking.strategy;
 
 import com.maidbooking.exception.ConflictException;
+import com.maidbooking.exception.InvalidRequestException;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
@@ -24,6 +25,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
@@ -97,6 +99,17 @@ class ScheduledBookingStrategyTest {
         assertThatThrownBy(() -> strategy.prepareBookingPlan(request, maid()))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("maid 1 is already booked");
+    }
+
+
+    @Test
+    void rejectsStartSoonerThanTheHoldTime() {
+        LocalDateTime soon = LocalDateTime.now().plusMinutes(10);
+
+        assertThatThrownBy(() -> strategy.prepareBookingPlan(new BookMaidRequest("customer-1", 1L, ServiceType.CLEANING, BookingType.SCHEDULED, soon, 60, null, null), maid()))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("startTime must be at least 15 minutes from now, use INSTANT to book sooner");
+        verifyNoInteractions(calendarChecker);
     }
 
     private Maid maid() {

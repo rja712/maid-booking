@@ -132,6 +132,17 @@ class RecurringBookingStrategyTest {
                 .hasMessage("maid 1 is already booked");
     }
 
+
+    @Test
+    void rejectsStartSoonerThanTheHoldTime() {
+        LocalDateTime soon = LocalDateTime.now().plusMinutes(10);
+
+        assertThatThrownBy(() -> strategy.prepareBookingPlan(new BookMaidRequest("customer-1", 1L, ServiceType.CLEANING, BookingType.RECURRING, soon, 60, "0 0 10 * * *", soon.toLocalDate().plusDays(5)), maid()))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessage("startTime must be at least 15 minutes from now, use INSTANT to book sooner");
+        verifyNoInteractions(calendarChecker);
+    }
+
     private BookMaidRequest request(String cronExpression, int durationInMinutes, LocalDate endDate) {
         return new BookMaidRequest("customer-1", 1L, ServiceType.CLEANING, BookingType.RECURRING, MONDAY_10_AM, durationInMinutes, cronExpression, endDate);
     }

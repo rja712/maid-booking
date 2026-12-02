@@ -32,6 +32,7 @@ public class ScheduledBookingStrategy extends BookingStrategy {
     public BookingPlan prepareBookingPlan(BookMaidRequest request, Maid maid) {
 
         LocalDateTime startTime = request.startTime();
+        validateLeadTime(startTime);
 
         BigDecimal amount = pricingStrategyFactory
                 .pricingStrategy()

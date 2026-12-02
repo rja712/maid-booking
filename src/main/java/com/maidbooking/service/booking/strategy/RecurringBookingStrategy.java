@@ -38,6 +38,8 @@ public class RecurringBookingStrategy extends BookingStrategy {
     @Override
     public BookingPlan prepareBookingPlan(BookMaidRequest request, Maid maid) {
 
+        validateLeadTime(request.startTime());
+
         LocalDateTime endDateExclusive = request.endDate().plusDays(1).atStartOfDay();
         List<LocalDateTime> startTimes = CronUtil.occurrences(request.cronExpression(), request.startTime(), endDateExclusive, maxVisits);
 
