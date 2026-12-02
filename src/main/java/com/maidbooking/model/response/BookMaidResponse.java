@@ -1,0 +1,29 @@
+package com.maidbooking.model.response;
+
+import com.maidbooking.model.enums.BookingStatus;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+
+public record BookMaidResponse(
+
+        Long id,
+
+        BookingStatus status,
+
+        BigDecimal totalAmount,
+
+        List<Visit> visits) {
+
+    public record Visit(
+
+            Long id,
+
+            LocalDateTime startTime,
+
+            LocalDateTime endTime,
+
+            BigDecimal amount) {
+    }
+}

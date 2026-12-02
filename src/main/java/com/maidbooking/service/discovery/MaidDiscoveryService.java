@@ -3,7 +3,7 @@ package com.maidbooking.service.discovery;
 import com.maidbooking.mapper.MaidMapper;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.request.SearchMaidsRequest;
-import com.maidbooking.model.response.MaidResponse;
+import com.maidbooking.model.response.SearchMaidsResponse;
 import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.service.discovery.filter.MaidFilter;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +20,7 @@ public class MaidDiscoveryService {
     private final List<MaidFilter> filters;
     private final MaidMapper maidMapper;
 
-    public List<MaidResponse> searchMaids(SearchMaidsRequest request) {
+    public List<SearchMaidsResponse> searchMaids(SearchMaidsRequest request) {
 
         Specification<Maid> specification = Specification.allOf(filters.stream()
                 .map(filter -> filter.toSpecification(request))
@@ -28,7 +28,7 @@ public class MaidDiscoveryService {
 
         return maidRepository.findAll(specification)
                 .stream()
-                .map(maidMapper::toResponse)
+                .map(maidMapper::toSearchMaidsResponse)
                 .toList();
     }
 }

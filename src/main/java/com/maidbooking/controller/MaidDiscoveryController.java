@@ -1,7 +1,7 @@
 package com.maidbooking.controller;
 
 import com.maidbooking.model.request.SearchMaidsRequest;
-import com.maidbooking.model.response.MaidResponse;
+import com.maidbooking.model.response.SearchMaidsResponse;
 import com.maidbooking.service.discovery.MaidDiscoveryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -19,7 +19,7 @@ public class MaidDiscoveryController {
     private final MaidDiscoveryService maidDiscoveryService;
 
     @GetMapping("/search")
-    public List<MaidResponse> searchMaids(@Valid SearchMaidsRequest request) {
+    public List<SearchMaidsResponse> searchMaids(@Valid SearchMaidsRequest request) {
         return maidDiscoveryService.searchMaids(request);
     }
 }

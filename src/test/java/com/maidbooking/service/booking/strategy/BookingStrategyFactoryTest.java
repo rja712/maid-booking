@@ -3,6 +3,9 @@ package com.maidbooking.service.booking.strategy;
 import com.maidbooking.exception.InvalidRequestException;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.pricing.PricingStrategyFactory;
+import com.maidbooking.service.pricing.PricingType;
+import com.maidbooking.service.pricing.StandardPricingStrategy;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -14,9 +17,10 @@ import static org.mockito.Mockito.mock;
 class BookingStrategyFactoryTest {
 
     private final MaidCalendarChecker calendarChecker = mock(MaidCalendarChecker.class);
-    private final InstantBookingStrategy instantStrategy = new InstantBookingStrategy(calendarChecker);
-    private final ScheduledBookingStrategy scheduledStrategy = new ScheduledBookingStrategy(calendarChecker);
-    private final RecurringBookingStrategy recurringStrategy = new RecurringBookingStrategy(calendarChecker);
+    private final PricingStrategyFactory pricingStrategyFactory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()), PricingType.STANDARD);
+    private final InstantBookingStrategy instantStrategy = new InstantBookingStrategy(calendarChecker, pricingStrategyFactory);
+    private final ScheduledBookingStrategy scheduledStrategy = new ScheduledBookingStrategy(calendarChecker, pricingStrategyFactory);
+    private final RecurringBookingStrategy recurringStrategy = new RecurringBookingStrategy(calendarChecker, pricingStrategyFactory);
 
     @Test
     void givesTheStrategyForEachBookingType() {

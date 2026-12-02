@@ -18,22 +18,56 @@ class BookingPlanTest {
     private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
     private static final LocalDate MONDAY = MONDAY_10_AM.toLocalDate();
 
+    private final BookMaidRequest request = new BookMaidRequest("customer-1", 7L, ServiceType.COOKING, BookingType.RECURRING, MONDAY_10_AM, 60, "0 0 10 * * *", MONDAY.plusDays(1));
+
     @Test
     void copiesRequestDetailsAndWaitsForPayment() {
-        BookMaidRequest request = new BookMaidRequest("customer-1", 7L, ServiceType.COOKING, BookingType.SCHEDULED, MONDAY_10_AM, 60, null, null);
         BookingVisit visit = new BookingVisit(MONDAY_10_AM, 60, BigDecimal.valueOf(200));
 
-        BookingPlan bookingPlan = new BookingPlan(request, "0 0 10 4 1 *", MONDAY, MONDAY, List.of(visit));
+        BookingPlan bookingPlan = new BookingPlan(request, "0 0 10 * * *", MONDAY, MONDAY.plusDays(1), List.of(visit));
 
         assertThat(bookingPlan.getCustomerId()).isEqualTo("customer-1");
         assertThat(bookingPlan.getMaidId()).isEqualTo(7L);
         assertThat(bookingPlan.getServiceType()).isEqualTo(ServiceType.COOKING);
-        assertThat(bookingPlan.getBookingType()).isEqualTo(BookingType.SCHEDULED);
+        assertThat(bookingPlan.getBookingType()).isEqualTo(BookingType.RECURRING);
         assertThat(bookingPlan.getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
-        assertThat(bookingPlan.getCronExpression()).isEqualTo("0 0 10 4 1 *");
+        assertThat(bookingPlan.getCronExpression()).isEqualTo("0 0 10 * * *");
         assertThat(bookingPlan.getStartDate()).isEqualTo(MONDAY);
-        assertThat(bookingPlan.getEndDate()).isEqualTo(MONDAY);
+        assertThat(bookingPlan.getEndDate()).isEqualTo(MONDAY.plusDays(1));
         assertThat(bookingPlan.getVisits()).containsExactly(visit);
         assertThat(bookingPlan.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void totalAmountIsTheSumOfAllVisits() {
+        BookingPlan bookingPlan = planWithVisitsCosting(200, 240);
+
+        assertThat(bookingPlan.getTotalAmount()).isEqualByComparingTo("440");
+    }
+
+    @Test
+    void markPaidConfirmsThePlanAndEveryVisit() {
+        BookingPlan bookingPlan = planWithVisitsCosting(200, 240);
+
+        bookingPlan.markPaid(12L);
+
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
+        assertThat(bookingPlan.getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingStatus.CONFIRMED);
+        assertThat(bookingPlan.getVisits()).extracting(BookingVisit::getPaymentId).containsOnly(12L);
+    }
+
+    @Test
+    void markPaidKeepsEachVisitAmountForLaterRefunds() {
+        BookingPlan bookingPlan = planWithVisitsCosting(200, 240);
+
+        bookingPlan.markPaid(12L);
+
+        assertThat(bookingPlan.getVisits()).extracting(BookingVisit::getAmount).containsExactly(BigDecimal.valueOf(200), BigDecimal.valueOf(240));
+    }
+
+    private BookingPlan planWithVisitsCosting(int firstAmount, int secondAmount) {
+        BookingVisit mondayVisit = new BookingVisit(MONDAY_10_AM, 60, BigDecimal.valueOf(firstAmount));
+        BookingVisit tuesdayVisit = new BookingVisit(MONDAY_10_AM.plusDays(1), 60, BigDecimal.valueOf(secondAmount));
+        return new BookingPlan(request, "0 0 10 * * *", MONDAY, MONDAY.plusDays(1), List.of(mondayVisit, tuesdayVisit));
     }
 }

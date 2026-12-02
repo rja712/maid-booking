@@ -62,9 +62,7 @@ class MaidBookingFlowTest {
     void onboardsMaid() throws Exception {
         addMaid("Onboard", nextGovernmentId())
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.name").value("Onboard"))
-                .andExpect(jsonPath("$.rating").value(0.0));
+                .andExpect(jsonPath("$.id").isNumber());
     }
 
     @Test
@@ -109,12 +107,12 @@ class MaidBookingFlowTest {
 
         bookScheduled(maidId, MONDAY_10_AM, 120)
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.maidId").value(maidId))
-                .andExpect(jsonPath("$.bookingType").value("SCHEDULED"))
+                .andExpect(jsonPath("$.id").isNumber())
                 .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.totalAmount").value(500.0))
                 .andExpect(jsonPath("$.visits", hasSize(1)))
-                .andExpect(jsonPath("$.visits[0].amount").value(500.0))
-                .andExpect(jsonPath("$.visits[0].status").value("PENDING_PAYMENT"));
+                .andExpect(jsonPath("$.visits[0].startTime").value(MONDAY_10_AM.toString() + ":00"))
+                .andExpect(jsonPath("$.visits[0].amount").value(500.0));
     }
 
     @Test
@@ -174,7 +172,7 @@ class MaidBookingFlowTest {
 
         book(new BookMaidRequest("customer-1", maidId, ServiceType.CLEANING, BookingType.RECURRING, MONDAY_10_AM, 60, "0 0 10 * * MON-FRI", FRIDAY))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.bookingType").value("RECURRING"))
+                .andExpect(jsonPath("$.totalAmount").value(1250.0))
                 .andExpect(jsonPath("$.visits", hasSize(5)));
     }
 

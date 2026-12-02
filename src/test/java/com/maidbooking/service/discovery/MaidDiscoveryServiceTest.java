@@ -5,7 +5,7 @@ import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.Gender;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.SearchMaidsRequest;
-import com.maidbooking.model.response.MaidResponse;
+import com.maidbooking.model.response.SearchMaidsResponse;
 import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.service.discovery.filter.MaidFilter;
 import org.junit.jupiter.api.BeforeEach;
@@ -66,13 +66,13 @@ class MaidDiscoveryServiceTest {
     void returnsResponseForEveryMaidFoundByTheQuery() {
         Maid asha = maidWithId(1L);
         Maid bina = maidWithId(2L);
-        MaidResponse ashaResponse = responseWithId(1L);
-        MaidResponse binaResponse = responseWithId(2L);
+        SearchMaidsResponse ashaResponse = responseWithId(1L);
+        SearchMaidsResponse binaResponse = responseWithId(2L);
         when(maidRepository.findAll(ArgumentMatchers.<Specification<Maid>>any())).thenReturn(List.of(asha, bina));
-        when(maidMapper.toResponse(asha)).thenReturn(ashaResponse);
-        when(maidMapper.toResponse(bina)).thenReturn(binaResponse);
+        when(maidMapper.toSearchMaidsResponse(asha)).thenReturn(ashaResponse);
+        when(maidMapper.toSearchMaidsResponse(bina)).thenReturn(binaResponse);
 
-        List<MaidResponse> result = discoveryService.searchMaids(request);
+        List<SearchMaidsResponse> result = discoveryService.searchMaids(request);
 
         assertThat(result).containsExactly(ashaResponse, binaResponse);
     }
@@ -81,7 +81,7 @@ class MaidDiscoveryServiceTest {
     void returnsEmptyListWhenNoMaidMatches() {
         when(maidRepository.findAll(ArgumentMatchers.<Specification<Maid>>any())).thenReturn(List.of());
 
-        List<MaidResponse> result = discoveryService.searchMaids(request);
+        List<SearchMaidsResponse> result = discoveryService.searchMaids(request);
 
         assertThat(result).isEmpty();
         verifyNoInteractions(maidMapper);
@@ -93,7 +93,7 @@ class MaidDiscoveryServiceTest {
         return maid;
     }
 
-    private MaidResponse responseWithId(Long id) {
-        return new MaidResponse(id, "Asha", Gender.FEMALE, "Koramangala", Set.of(ServiceType.CLEANING), BigDecimal.valueOf(250), 4.8, List.of());
+    private SearchMaidsResponse responseWithId(Long id) {
+        return new SearchMaidsResponse(id, "Asha", Gender.FEMALE, Set.of(ServiceType.CLEANING), BigDecimal.valueOf(250), 4.8);
     }
 }

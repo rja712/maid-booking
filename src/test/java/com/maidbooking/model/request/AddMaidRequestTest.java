@@ -50,7 +50,7 @@ class AddMaidRequestTest {
 
     @Test
     void missingWorkingHoursReportsOnlyTheRequiredMessage() {
-        AddMaidRequest request = requestWith((List<WorkingHoursRequest>) null);
+        AddMaidRequest request = requestWith((List<AddMaidRequest.WorkingHours>) null);
 
         assertThat(errorsOf(request)).containsExactly("workingHours is required");
     }
@@ -76,16 +76,16 @@ class AddMaidRequestTest {
         assertThat(errorsOf(request)).containsExactly("dayOfWeek is required");
     }
 
-    private AddMaidRequest requestWith(WorkingHoursRequest... workingHours) {
+    private AddMaidRequest requestWith(AddMaidRequest.WorkingHours... workingHours) {
         return requestWith(Arrays.asList(workingHours));
     }
 
-    private AddMaidRequest requestWith(List<WorkingHoursRequest> workingHours) {
+    private AddMaidRequest requestWith(List<AddMaidRequest.WorkingHours> workingHours) {
         return new AddMaidRequest("Asha", "123456789012", Gender.FEMALE, "Koramangala", Set.of(ServiceType.CLEANING), BigDecimal.valueOf(250), workingHours);
     }
 
-    private WorkingHoursRequest hours(DayOfWeek day, int fromHour, int toHour) {
-        return new WorkingHoursRequest(day, LocalTime.of(fromHour, 0), LocalTime.of(toHour, 0));
+    private AddMaidRequest.WorkingHours hours(DayOfWeek day, int fromHour, int toHour) {
+        return new AddMaidRequest.WorkingHours(day, LocalTime.of(fromHour, 0), LocalTime.of(toHour, 0));
     }
 
     private List<String> errorsOf(AddMaidRequest request) {

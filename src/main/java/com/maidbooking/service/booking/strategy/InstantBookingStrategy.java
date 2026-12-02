@@ -6,10 +6,12 @@ import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.pricing.PricingStrategyFactory;
 import com.maidbooking.util.CronUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -20,6 +22,7 @@ import java.util.List;
 public class InstantBookingStrategy implements BookingStrategy {
 
     private final MaidCalendarChecker calendarChecker;
+    private final PricingStrategyFactory pricingStrategyFactory;
 
     @Override
     public BookingType type() {
@@ -30,8 +33,15 @@ public class InstantBookingStrategy implements BookingStrategy {
     public BookingPlan createBookingPlan(BookMaidRequest request, Maid maid) {
 
         LocalDateTime startTime = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
-        BookingVisit visit = new BookingVisit(startTime, request.durationInMinutes(), maid.getPricePerHour());
+
+        BigDecimal amount = pricingStrategyFactory
+                .pricingStrategy()
+                .priceOf(maid, startTime, request.durationInMinutes());
+
+        BookingVisit visit = new BookingVisit(startTime, request.durationInMinutes(), amount);
+
         calendarChecker.ensureSlotIsFree(maid, visit.getStartTime(), visit.getEndTime());
+
         LocalDate date = startTime.toLocalDate();
         return new BookingPlan(request, CronUtil.oneTime(startTime), date, date, List.of(visit));
     }

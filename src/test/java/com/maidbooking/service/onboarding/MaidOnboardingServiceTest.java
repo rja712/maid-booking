@@ -6,8 +6,7 @@ import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.Gender;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.AddMaidRequest;
-import com.maidbooking.model.request.WorkingHoursRequest;
-import com.maidbooking.model.response.MaidResponse;
+import com.maidbooking.model.response.AddMaidResponse;
 import com.maidbooking.repository.MaidRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -41,19 +40,19 @@ class MaidOnboardingServiceTest {
     private MaidOnboardingService onboardingService;
 
     private final AddMaidRequest request = new AddMaidRequest("Asha", "123456789012", Gender.FEMALE, "Koramangala", Set.of(ServiceType.CLEANING), BigDecimal.valueOf(250),
-            List.of(new WorkingHoursRequest(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(17, 0))));
+            List.of(new AddMaidRequest.WorkingHours(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(17, 0))));
 
     @Test
     void savesNewMaidAndReturnsItsResponse() {
         Maid maid = new Maid();
         Maid savedMaid = new Maid();
-        MaidResponse response = new MaidResponse(1L, "Asha", Gender.FEMALE, "Koramangala", Set.of(ServiceType.CLEANING), BigDecimal.valueOf(250), 0, List.of());
+        AddMaidResponse response = new AddMaidResponse(1L);
         when(maidRepository.existsByGovernmentId("123456789012")).thenReturn(false);
         when(maidMapper.toEntity(request)).thenReturn(maid);
         when(maidRepository.save(maid)).thenReturn(savedMaid);
-        when(maidMapper.toResponse(savedMaid)).thenReturn(response);
+        when(maidMapper.toAddMaidResponse(savedMaid)).thenReturn(response);
 
-        MaidResponse result = onboardingService.addMaid(request);
+        AddMaidResponse result = onboardingService.addMaid(request);
 
         assertThat(result).isSameAs(response);
     }

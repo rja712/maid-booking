@@ -9,6 +9,9 @@ import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.pricing.PricingStrategyFactory;
+import com.maidbooking.service.pricing.PricingType;
+import com.maidbooking.service.pricing.StandardPricingStrategy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,6 +22,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -40,11 +44,13 @@ class RecurringBookingStrategyTest {
     @Mock
     private MaidCalendarChecker calendarChecker;
 
+    private final PricingStrategyFactory pricingStrategyFactory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()), PricingType.STANDARD);
+
     private RecurringBookingStrategy strategy;
 
     @BeforeEach
     void setUp() {
-        strategy = new RecurringBookingStrategy(calendarChecker);
+        strategy = new RecurringBookingStrategy(calendarChecker, pricingStrategyFactory);
         ReflectionTestUtils.setField(strategy, "maxVisits", 100);
     }
 

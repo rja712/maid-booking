@@ -1,7 +1,7 @@
 package com.maidbooking.controller;
 
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.model.response.BookingPlanResponse;
+import com.maidbooking.model.response.BookMaidResponse;
 import com.maidbooking.service.booking.BookingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +17,7 @@ public class BookingController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BookingPlanResponse bookMaid(@Valid @RequestBody BookMaidRequest request) {
+    public BookMaidResponse bookMaid(@Valid @RequestBody BookMaidRequest request) {
         return bookingService.bookMaid(request);
     }
 }

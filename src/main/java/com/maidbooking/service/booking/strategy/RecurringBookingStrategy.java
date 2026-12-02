@@ -7,11 +7,14 @@ import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.pricing.PricingStrategy;
+import com.maidbooking.service.pricing.PricingStrategyFactory;
 import com.maidbooking.util.CronUtil;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
@@ -22,6 +25,7 @@ import java.util.stream.IntStream;
 public class RecurringBookingStrategy implements BookingStrategy {
 
     private final MaidCalendarChecker calendarChecker;
+    private final PricingStrategyFactory pricingStrategyFactory;
 
     @Value("${booking.recurring.max-visits}")
     private int maxVisits;
@@ -41,8 +45,13 @@ public class RecurringBookingStrategy implements BookingStrategy {
             throw new InvalidRequestException("cronExpression has no occurrence between startTime and endDate");
         }
 
+        PricingStrategy pricing = pricingStrategyFactory.pricingStrategy();
+
         List<BookingVisit> visits = startTimes.stream()
-                .map(startTime -> new BookingVisit(startTime, request.durationInMinutes(), maid.getPricePerHour()))
+                .map(startTime -> {
+                    BigDecimal amount = pricing.priceOf(maid, startTime, request.durationInMinutes());
+                    return new BookingVisit(startTime, request.durationInMinutes(), amount);
+                })
                 .sorted(Comparator.comparing(BookingVisit::getStartTime))
                 .toList();
 

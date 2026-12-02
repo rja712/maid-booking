@@ -9,6 +9,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -59,5 +60,19 @@ public class BookingPlan {
         this.endDate = endDate;
         this.visits = visits;
         this.createdAt = LocalDateTime.now();
+    }
+
+    public BigDecimal getTotalAmount() {
+        return visits.stream()
+                .map(BookingVisit::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    public void markPaid(Long paymentId) {
+        this.status = BookingStatus.CONFIRMED;
+        for (BookingVisit visit : visits) {
+            visit.setStatus(BookingStatus.CONFIRMED);
+            visit.setPaymentId(paymentId);
+        }
     }
 }

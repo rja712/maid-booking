@@ -4,11 +4,11 @@ import com.maidbooking.exception.InvalidRequestException;
 import com.maidbooking.exception.NotFoundException;
 import com.maidbooking.lock.LockProvider;
 import com.maidbooking.lock.LockProviderFactory;
-import com.maidbooking.mapper.BookingPlanMapper;
+import com.maidbooking.mapper.BookingMapper;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.model.response.BookingPlanResponse;
+import com.maidbooking.model.response.BookMaidResponse;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.service.booking.strategy.BookingStrategyFactory;
@@ -23,11 +23,11 @@ public class BookingService {
     private final MaidRepository maidRepository;
     private final BookingPlanRepository bookingPlanRepository;
     private final BookingStrategyFactory strategyFactory;
-    private final BookingPlanMapper bookingPlanMapper;
+    private final BookingMapper bookingMapper;
     private final LockProviderFactory lockProviderFactory;
     private final TransactionTemplate transactionTemplate;
 
-    public BookingPlanResponse bookMaid(BookMaidRequest request) {
+    public BookMaidResponse bookMaid(BookMaidRequest request) {
 
         String lockKey = "maid:" + request.maidId();
         LockProvider lockProvider = lockProviderFactory.lockProvider();
@@ -40,7 +40,7 @@ public class BookingService {
         }
     }
 
-    private BookingPlanResponse createBookingPlan(BookMaidRequest request) {
+    private BookMaidResponse createBookingPlan(BookMaidRequest request) {
 
         Maid maid = maidRepository.findById(request.maidId())
                 .orElseThrow(() -> new NotFoundException("maid " + request.maidId() + " not found"));
@@ -53,6 +53,6 @@ public class BookingService {
                 .strategyFor(request.bookingType())
                 .createBookingPlan(request, maid);
 
-        return bookingPlanMapper.toResponse(bookingPlanRepository.save(bookingPlan));
+        return bookingMapper.toBookMaidResponse(bookingPlanRepository.save(bookingPlan));
     }
 }

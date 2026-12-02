@@ -5,14 +5,14 @@ import com.maidbooking.exception.LockBusyException;
 import com.maidbooking.exception.NotFoundException;
 import com.maidbooking.lock.LockProvider;
 import com.maidbooking.lock.LockProviderFactory;
-import com.maidbooking.mapper.BookingPlanMapper;
+import com.maidbooking.mapper.BookingMapper;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.BookingStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.model.response.BookingPlanResponse;
+import com.maidbooking.model.response.BookMaidResponse;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.service.booking.strategy.BookingStrategy;
@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -58,7 +59,7 @@ class BookingServiceTest {
     private BookingStrategyFactory strategyFactory;
 
     @Mock
-    private BookingPlanMapper bookingPlanMapper;
+    private BookingMapper bookingMapper;
 
     @Mock
     private LockProviderFactory lockProviderFactory;
@@ -88,14 +89,14 @@ class BookingServiceTest {
         Maid maid = maidOffering(ServiceType.CLEANING);
         BookingPlan bookingPlan = new BookingPlan();
         BookingPlan savedBookingPlan = new BookingPlan();
-        BookingPlanResponse response = new BookingPlanResponse(10L, "customer-1", 1L, ServiceType.CLEANING, BookingType.SCHEDULED, BookingStatus.PENDING_PAYMENT, List.of());
+        BookMaidResponse response = new BookMaidResponse(10L, BookingStatus.PENDING_PAYMENT, BigDecimal.valueOf(250), List.of());
         when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
         when(strategyFactory.strategyFor(BookingType.SCHEDULED)).thenReturn(strategy);
         when(strategy.createBookingPlan(request, maid)).thenReturn(bookingPlan);
         when(bookingPlanRepository.save(bookingPlan)).thenReturn(savedBookingPlan);
-        when(bookingPlanMapper.toResponse(savedBookingPlan)).thenReturn(response);
+        when(bookingMapper.toBookMaidResponse(savedBookingPlan)).thenReturn(response);
 
-        BookingPlanResponse result = bookingService.bookMaid(request);
+        BookMaidResponse result = bookingService.bookMaid(request);
 
         assertThat(result).isSameAs(response);
     }

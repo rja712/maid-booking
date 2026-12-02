@@ -8,14 +8,18 @@ import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.pricing.PricingStrategyFactory;
+import com.maidbooking.service.pricing.PricingType;
+import com.maidbooking.service.pricing.StandardPricingStrategy;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.time.temporal.ChronoUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -30,10 +34,16 @@ class InstantBookingStrategyTest {
     @Mock
     private MaidCalendarChecker calendarChecker;
 
-    @InjectMocks
+    private final PricingStrategyFactory pricingStrategyFactory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()), PricingType.STANDARD);
+
     private InstantBookingStrategy strategy;
 
     private final BookMaidRequest request = new BookMaidRequest("customer-1", 1L, ServiceType.CLEANING, BookingType.INSTANT, null, 60, null, null);
+
+    @BeforeEach
+    void setUp() {
+        strategy = new InstantBookingStrategy(calendarChecker, pricingStrategyFactory);
+    }
 
     @Test
     void typeIsInstant() {

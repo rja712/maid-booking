@@ -6,6 +6,8 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Set;
 
@@ -32,7 +34,7 @@ public record AddMaidRequest(
         BigDecimal pricePerHour,
 
         @NotEmpty(message = "workingHours is required")
-        List<@Valid @NotNull(message = "workingHours must not contain empty entries") WorkingHoursRequest> workingHours) {
+        List<@Valid @NotNull(message = "workingHours must not contain empty entries") WorkingHours> workingHours) {
 
     @AssertTrue(message = "working hours must not overlap on any day")
     public boolean isWorkingHoursWithoutOverlap() {
@@ -47,5 +49,43 @@ public record AddMaidRequest(
 
         boolean noHoursOverlap = workingHours.stream().noneMatch(hours -> hours.overlapsAnyOf(workingHours));
         return noHoursOverlap;
+    }
+
+    public record WorkingHours(
+
+            @NotNull(message = "dayOfWeek is required")
+            DayOfWeek dayOfWeek,
+
+            @NotNull(message = "startTime is required")
+            LocalTime startTime,
+
+            @NotNull(message = "endTime is required")
+            LocalTime endTime) {
+
+        @AssertTrue(message = "endTime must be after startTime")
+        public boolean isEndAfterStart() {
+            return startTime == null || endTime == null || endTime.isAfter(startTime);
+        }
+
+        public boolean isInvalid() {
+            boolean hasMissingField = dayOfWeek == null || startTime == null || endTime == null;
+            if (hasMissingField) {
+                return true;
+            }
+            return endTime.isBefore(startTime) || endTime.equals(startTime);
+        }
+
+        public boolean overlapsAnyOf(List<WorkingHours> allHours) {
+            return allHours.stream()
+                    .anyMatch(otherHours -> {
+
+                        boolean isDifferentEntry = otherHours != this;
+                        boolean isSameDay = dayOfWeek == otherHours.dayOfWeek;
+                        boolean startsBeforeOtherEnds = startTime.isBefore(otherHours.endTime);
+                        boolean endsAfterOtherStarts = endTime.isAfter(otherHours.startTime);
+
+                        return isDifferentEntry && isSameDay && startsBeforeOtherEnds && endsAfterOtherStarts;
+                    });
+        }
     }
 }

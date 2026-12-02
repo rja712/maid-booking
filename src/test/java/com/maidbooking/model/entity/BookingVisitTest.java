@@ -14,30 +14,24 @@ class BookingVisitTest {
 
     @Test
     void endTimeIsStartTimePlusDuration() {
-        BookingVisit visit = new BookingVisit(MONDAY_10_AM, 90, BigDecimal.valueOf(200));
+        BookingVisit visit = new BookingVisit(MONDAY_10_AM, 90, BigDecimal.valueOf(300));
 
         assertThat(visit.getStartTime()).isEqualTo(MONDAY_10_AM);
         assertThat(visit.getEndTime()).isEqualTo(MONDAY_10_AM.plusMinutes(90));
     }
 
     @Test
-    void amountIsPricePerHourTimesHours() {
-        BookingVisit visit = new BookingVisit(MONDAY_10_AM, 90, BigDecimal.valueOf(200));
+    void keepsTheGivenAmount() {
+        BookingVisit visit = new BookingVisit(MONDAY_10_AM, 90, BigDecimal.valueOf(300));
 
-        assertThat(visit.getAmount()).isEqualByComparingTo("300.00");
+        assertThat(visit.getAmount()).isEqualByComparingTo("300");
     }
 
     @Test
-    void amountIsRoundedToTwoDecimals() {
-        BookingVisit visit = new BookingVisit(MONDAY_10_AM, 20, BigDecimal.valueOf(100));
-
-        assertThat(visit.getAmount()).isEqualByComparingTo("33.33");
-    }
-
-    @Test
-    void newVisitWaitsForPayment() {
+    void newVisitWaitsForPaymentAndHasNoPayment() {
         BookingVisit visit = new BookingVisit(MONDAY_10_AM, 60, BigDecimal.valueOf(200));
 
         assertThat(visit.getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+        assertThat(visit.getPaymentId()).isNull();
     }
 }
