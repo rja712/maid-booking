@@ -22,13 +22,22 @@ class MockPaymentGatewayTest {
     }
 
     @Test
-    void settledAnswerIsRepeatedForTheSamePayment() {
+    void successIsRepeatedForTheSamePayment() {
         PaymentGatewayRequest request = newRequest();
-        PaymentGatewayResponse settled = askUntilSettled(request);
+        PaymentGatewayResponse success = askUntil(request, PaymentStatus.SUCCESS);
 
         PaymentGatewayResponse retry = MockPaymentGateway.initiatePayment(request);
 
-        assertThat(retry).isEqualTo(settled);
+        assertThat(retry).isEqualTo(success);
+    }
+
+    @Test
+    void failedPaymentAskedAgainCanStillSucceed() {
+        PaymentGatewayRequest request = firstFailedPayment();
+
+        PaymentGatewayResponse retry = askUntil(request, PaymentStatus.SUCCESS);
+
+        assertThat(retry.status()).isEqualTo(PaymentStatus.SUCCESS);
     }
 
     @Test
@@ -38,12 +47,20 @@ class MockPaymentGatewayTest {
         assertThat(success.gatewayReference()).startsWith("MOCK-");
     }
 
-    private PaymentGatewayResponse askUntilSettled(PaymentGatewayRequest request) {
+    private PaymentGatewayResponse askUntil(PaymentGatewayRequest request, PaymentStatus wantedStatus) {
         PaymentGatewayResponse response = MockPaymentGateway.initiatePayment(request);
-        while (response.status() == PaymentStatus.PENDING) {
+        while (response.status() != wantedStatus) {
             response = MockPaymentGateway.initiatePayment(request);
         }
         return response;
+    }
+
+    private PaymentGatewayRequest firstFailedPayment() {
+        PaymentGatewayRequest request = newRequest();
+        while (MockPaymentGateway.initiatePayment(request).status() != PaymentStatus.FAILED) {
+            request = newRequest();
+        }
+        return request;
     }
 
     private PaymentGatewayResponse askUntilSuccess() {

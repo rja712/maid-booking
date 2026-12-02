@@ -18,7 +18,7 @@ public class MockPaymentGateway {
     public static PaymentGatewayResponse initiatePayment(PaymentGatewayRequest request) {
 
         PaymentGatewayResponse savedResponse = savedResponses.get(request.paymentId());
-        if (savedResponse != null && savedResponse.status() != PaymentStatus.PENDING) {
+        if (savedResponse != null && savedResponse.status() == PaymentStatus.SUCCESS) {
             return savedResponse;
         }
 

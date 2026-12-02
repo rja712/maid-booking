@@ -227,13 +227,4 @@ All in `application.yml`.
 - Search with a time range checks one day only.
 - One payment per plan, paid upfront for all visits.
 - A refund goes back through the same method that was used to pay.
-- The payment gateway is a mock with random answers.
-
-## Not done / with more time
-
-- Redis lock so it can run on more than one instance.
-- A unique DB constraint as a safety net for overlapping visits (needs Postgres).
-- Retry limit and alert for a payment or refund that keeps failing. Today it retries forever.
-- API to see refund status for a plan.
-- Better Swagger docs: a short line on each API, sample bodies and error codes. Right now it shows only what it reads from the code.
-- Turn off the Flyway clean on start before any real use.
+- The payment gateway is a mock with random answers. (80% mock success)
