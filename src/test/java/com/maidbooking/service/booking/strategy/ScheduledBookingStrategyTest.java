@@ -53,7 +53,7 @@ class ScheduledBookingStrategyTest {
 
     @Test
     void createsOneVisitAtTheRequestedTime() {
-        BookingPlan bookingPlan = strategy.createBookingPlan(request, maid());
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request, maid());
 
         assertThat(bookingPlan.getVisits()).hasSize(1);
         BookingVisit visit = bookingPlan.getVisits().get(0);
@@ -64,7 +64,7 @@ class ScheduledBookingStrategyTest {
 
     @Test
     void planRunsOnTheVisitDayWithOneTimeCron() {
-        BookingPlan bookingPlan = strategy.createBookingPlan(request, maid());
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request, maid());
 
         assertThat(bookingPlan.getStartDate()).isEqualTo(MONDAY_10_AM.toLocalDate());
         assertThat(bookingPlan.getEndDate()).isEqualTo(MONDAY_10_AM.toLocalDate());
@@ -75,7 +75,7 @@ class ScheduledBookingStrategyTest {
     void checksMaidCalendarForTheVisit() {
         Maid maid = maid();
 
-        strategy.createBookingPlan(request, maid);
+        strategy.prepareBookingPlan(request, maid);
 
         verify(calendarChecker).ensureSlotIsFree(maid, MONDAY_10_AM, MONDAY_10_AM.plusHours(2));
     }
@@ -84,7 +84,7 @@ class ScheduledBookingStrategyTest {
     void failsWhenMaidIsNotFree() {
         doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureSlotIsFree(any(), any(), any());
 
-        assertThatThrownBy(() -> strategy.createBookingPlan(request, maid()))
+        assertThatThrownBy(() -> strategy.prepareBookingPlan(request, maid()))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("maid 1 is already booked");
     }

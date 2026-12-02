@@ -22,7 +22,7 @@ import java.util.stream.IntStream;
 
 @Component
 @RequiredArgsConstructor
-public class RecurringBookingStrategy implements BookingStrategy {
+public class RecurringBookingStrategy extends BookingStrategy {
 
     private final MaidCalendarChecker calendarChecker;
     private final PricingStrategyFactory pricingStrategyFactory;
@@ -36,7 +36,7 @@ public class RecurringBookingStrategy implements BookingStrategy {
     }
 
     @Override
-    public BookingPlan createBookingPlan(BookMaidRequest request, Maid maid) {
+    public BookingPlan prepareBookingPlan(BookMaidRequest request, Maid maid) {
 
         LocalDateTime endDateExclusive = request.endDate().plusDays(1).atStartOfDay();
         List<LocalDateTime> startTimes = CronUtil.occurrences(request.cronExpression(), request.startTime(), endDateExclusive, maxVisits);
@@ -66,6 +66,6 @@ public class RecurringBookingStrategy implements BookingStrategy {
             calendarChecker.ensureSlotIsFree(maid, visit.getStartTime(), visit.getEndTime());
         }
 
-        return new BookingPlan(request, request.cronExpression(), request.startTime().toLocalDate(), request.endDate(), visits);
+        return newBookingPlan(request, request.cronExpression(), request.startTime().toLocalDate(), request.endDate(), visits);
     }
 }

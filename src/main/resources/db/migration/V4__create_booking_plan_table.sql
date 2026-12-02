@@ -9,5 +9,6 @@ CREATE TABLE booking_plan (
     start_date       DATE         NOT NULL,
     end_date         DATE         NOT NULL,
     created_at       TIMESTAMP    NOT NULL,
+    hold_expires_at  TIMESTAMP    NOT NULL,
     FOREIGN KEY (maid_id) REFERENCES maid (id)
 );

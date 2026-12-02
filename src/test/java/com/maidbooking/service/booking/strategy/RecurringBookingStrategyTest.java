@@ -61,7 +61,7 @@ class RecurringBookingStrategyTest {
 
     @Test
     void createsOneVisitForEveryCronTimeUpToEndDate() {
-        BookingPlan bookingPlan = strategy.createBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid());
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid());
 
         assertThat(bookingPlan.getVisits())
                 .extracting(BookingVisit::getStartTime)
@@ -70,7 +70,7 @@ class RecurringBookingStrategyTest {
 
     @Test
     void includesVisitsOnTheEndDate() {
-        BookingPlan bookingPlan = strategy.createBookingPlan(request("0 0 10 * * FRI", 60, FRIDAY), maid());
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request("0 0 10 * * FRI", 60, FRIDAY), maid());
 
         assertThat(bookingPlan.getVisits())
                 .extracting(BookingVisit::getStartTime)
@@ -79,7 +79,7 @@ class RecurringBookingStrategyTest {
 
     @Test
     void planKeepsRequestedCronAndDates() {
-        BookingPlan bookingPlan = strategy.createBookingPlan(request(WEEKDAYS_AT_10_AM, 60, NEXT_FRIDAY), maid());
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, NEXT_FRIDAY), maid());
 
         assertThat(bookingPlan.getCronExpression()).isEqualTo(WEEKDAYS_AT_10_AM);
         assertThat(bookingPlan.getStartDate()).isEqualTo(MONDAY_10_AM.toLocalDate());
@@ -90,7 +90,7 @@ class RecurringBookingStrategyTest {
     void stopsAtMaxVisitsAndKeepsRequestedEndDate() {
         ReflectionTestUtils.setField(strategy, "maxVisits", 3);
 
-        BookingPlan bookingPlan = strategy.createBookingPlan(request(WEEKDAYS_AT_10_AM, 60, NEXT_FRIDAY), maid());
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, NEXT_FRIDAY), maid());
 
         assertThat(bookingPlan.getVisits()).hasSize(3);
         assertThat(bookingPlan.getEndDate()).isEqualTo(NEXT_FRIDAY);
@@ -100,21 +100,21 @@ class RecurringBookingStrategyTest {
     void checksMaidCalendarForEveryVisit() {
         Maid maid = maid();
 
-        strategy.createBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid);
+        strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid);
 
         verify(calendarChecker, times(5)).ensureSlotIsFree(eq(maid), any(), any());
     }
 
     @Test
     void failsWhenCronHasNoTimeInRange() {
-        assertThatThrownBy(() -> strategy.createBookingPlan(request("0 0 10 * * SUN", 60, FRIDAY), maid()))
+        assertThatThrownBy(() -> strategy.prepareBookingPlan(request("0 0 10 * * SUN", 60, FRIDAY), maid()))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("cronExpression has no occurrence between startTime and endDate");
     }
 
     @Test
     void failsWhenVisitsOverlapEachOtherWithoutCheckingMaidCalendar() {
-        assertThatThrownBy(() -> strategy.createBookingPlan(request("0 0 * * * *", 90, MONDAY_10_AM.toLocalDate()), maid()))
+        assertThatThrownBy(() -> strategy.prepareBookingPlan(request("0 0 * * * *", 90, MONDAY_10_AM.toLocalDate()), maid()))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("recurring visits overlap each other, reduce the duration or the frequency");
         verifyNoInteractions(calendarChecker);
@@ -125,7 +125,7 @@ class RecurringBookingStrategyTest {
         LocalDateTime wednesday10Am = MONDAY_10_AM.plusDays(2);
         lenient().doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureSlotIsFree(any(), eq(wednesday10Am), any());
 
-        assertThatThrownBy(() -> strategy.createBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid()))
+        assertThatThrownBy(() -> strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid()))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("maid 1 is already booked");
     }

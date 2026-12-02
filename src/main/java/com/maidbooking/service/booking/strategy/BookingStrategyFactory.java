@@ -13,7 +13,7 @@ public class BookingStrategyFactory {
 
     private final List<BookingStrategy> strategies;
 
-    public BookingStrategy strategyFor(BookingType bookingType) {
+    public BookingStrategy getStrategy(BookingType bookingType) {
         return strategies.stream()
                 .filter(strategy -> strategy.type() == bookingType)
                 .findFirst()

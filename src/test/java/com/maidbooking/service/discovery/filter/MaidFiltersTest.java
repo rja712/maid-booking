@@ -204,11 +204,23 @@ class MaidFiltersTest {
     @Test
     void skipsMaidWithPendingPaymentBookingOverlappingRequestedTime() {
         Maid maid = saveMaid("maid");
-        saveVisit(maid, at(10), at(12), BookingStatus.PENDING_PAYMENT);
+        saveVisit(maid, at(10), at(12), BookingStatus.PENDING);
 
         List<String> found = search(cleaningRequestBetween(at(11), at(13)));
 
         assertThat(found).isEmpty();
+    }
+
+    @Test
+    void keepsMaidWhenHerPendingPaymentHoldHasExpired() {
+        Maid maid = saveMaid("maid");
+        BookingPlan bookingPlan = newBookingPlan(maid, BookingType.SCHEDULED, List.of(newVisit(at(10), at(12), BookingStatus.PENDING)));
+        bookingPlan.setHoldExpiresAt(LocalDateTime.now().minusMinutes(1));
+        bookingPlanRepository.save(bookingPlan);
+
+        List<String> found = search(cleaningRequestBetween(at(11), at(13)));
+
+        assertThat(found).containsExactly("maid");
     }
 
     @Test
@@ -356,6 +368,7 @@ class MaidFiltersTest {
         bookingPlan.setStartDate(MONDAY);
         bookingPlan.setEndDate(MONDAY);
         bookingPlan.setCreatedAt(LocalDateTime.now());
+        bookingPlan.setHoldExpiresAt(LocalDateTime.now().plusMinutes(15));
         bookingPlan.setVisits(visits);
         return bookingPlan;
     }

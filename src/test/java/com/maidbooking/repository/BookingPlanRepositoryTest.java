@@ -24,6 +24,9 @@ class BookingPlanRepositoryTest {
 
     private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
     private static final LocalDateTime MONDAY_12_PM = MONDAY_10_AM.plusHours(2);
+    private static final LocalDateTime NOW = LocalDateTime.of(2027, 1, 1, 9, 0);
+    private static final LocalDateTime LIVE_HOLD = NOW.plusMinutes(10);
+    private static final LocalDateTime EXPIRED_HOLD = NOW.minusMinutes(1);
 
     @Autowired
     private BookingPlanRepository bookingPlanRepository;
@@ -47,7 +50,28 @@ class BookingPlanRepositoryTest {
 
     @Test
     void findsVisitWaitingForPayment() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.PENDING_PAYMENT);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.PENDING);
+
+        assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isTrue();
+    }
+
+    @Test
+    void ignoresVisitWaitingForPaymentWhenHoldHasExpired() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.PENDING, EXPIRED_HOLD);
+
+        assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
+    }
+
+    @Test
+    void ignoresVisitWaitingForPaymentWhenHoldExpiresExactlyNow() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.PENDING, NOW);
+
+        assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
+    }
+
+    @Test
+    void findsConfirmedVisitEvenWhenHoldHasExpired() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CONFIRMED, EXPIRED_HOLD);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isTrue();
     }
@@ -82,10 +106,14 @@ class BookingPlanRepositoryTest {
     }
 
     private boolean overlapExists(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
-        return bookingPlanRepository.existsOverlappingVisit(maid.getId(), BookingStatus.ACTIVE_STATUSES, startTime, endTime);
+        return bookingPlanRepository.countVisitsByMaidIdOverlappingTimeRange(maid.getId(), startTime, endTime, NOW) > 0;
     }
 
     private void saveVisit(Maid maid, LocalDateTime startTime, LocalDateTime endTime, BookingStatus status) {
+        saveVisit(maid, startTime, endTime, status, LIVE_HOLD);
+    }
+
+    private void saveVisit(Maid maid, LocalDateTime startTime, LocalDateTime endTime, BookingStatus status, LocalDateTime holdExpiresAt) {
         BookingVisit visit = new BookingVisit();
         visit.setStartTime(startTime);
         visit.setEndTime(endTime);
@@ -101,7 +129,8 @@ class BookingPlanRepositoryTest {
         bookingPlan.setCronExpression("0 0 10 4 1 *");
         bookingPlan.setStartDate(startTime.toLocalDate());
         bookingPlan.setEndDate(startTime.toLocalDate());
-        bookingPlan.setCreatedAt(LocalDateTime.now());
+        bookingPlan.setCreatedAt(NOW);
+        bookingPlan.setHoldExpiresAt(holdExpiresAt);
         bookingPlan.setVisits(List.of(visit));
         bookingPlanRepository.save(bookingPlan);
     }

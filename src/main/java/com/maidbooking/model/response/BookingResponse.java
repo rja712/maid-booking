@@ -10,6 +10,7 @@ public record BookingResponse(
         Long id,
         BookingStatus status,
         BigDecimal totalAmount,
+        LocalDateTime holdExpiresAt,
         List<Visit> visits) {
 
     public record Visit(

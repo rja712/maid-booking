@@ -10,6 +10,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -49,17 +50,24 @@ public class BookingPlan {
 
     private LocalDateTime createdAt;
 
-    public BookingPlan(BookMaidRequest request, String cronExpression, LocalDate startDate, LocalDate endDate, List<BookingVisit> visits) {
+    private LocalDateTime holdExpiresAt;
+
+    public BookingPlan(BookMaidRequest request, String cronExpression, LocalDate startDate, LocalDate endDate, List<BookingVisit> visits, Duration holdTtl) {
         this.customerId = request.customerId();
         this.maidId = request.maidId();
         this.serviceType = request.serviceType();
         this.bookingType = request.bookingType();
-        this.status = BookingStatus.PENDING_PAYMENT;
+        this.status = BookingStatus.PENDING;
         this.cronExpression = cronExpression;
         this.startDate = startDate;
         this.endDate = endDate;
         this.visits = visits;
         this.createdAt = LocalDateTime.now();
+        this.holdExpiresAt = createdAt.plus(holdTtl);
+    }
+
+    public boolean isHoldExpired(LocalDateTime now) {
+        return !holdExpiresAt.isAfter(now);
     }
 
     public BigDecimal getTotalAmount() {

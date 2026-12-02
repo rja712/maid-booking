@@ -48,6 +48,7 @@ class BookingServiceTest {
 
     private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
     private static final String LOCK_KEY = "maid:1";
+    private static final LocalDateTime CREATED_AT = LocalDateTime.of(2027, 1, 1, 9, 0);
 
     @Mock
     private MaidRepository maidRepository;
@@ -87,12 +88,12 @@ class BookingServiceTest {
     @Test
     void savesThePlanMadeByTheStrategyAndReturnsItsResponse() {
         Maid maid = maidOffering(ServiceType.CLEANING);
-        BookingPlan bookingPlan = new BookingPlan();
+        BookingPlan bookingPlan = newBookingPlan();
         BookingPlan savedBookingPlan = new BookingPlan();
-        BookingResponse response = new BookingResponse(10L, BookingStatus.PENDING_PAYMENT, BigDecimal.valueOf(250), List.of());
+        BookingResponse response = new BookingResponse(10L, BookingStatus.PENDING, BigDecimal.valueOf(250), CREATED_AT.plusMinutes(15), List.of());
         when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
-        when(strategyFactory.strategyFor(BookingType.SCHEDULED)).thenReturn(strategy);
-        when(strategy.createBookingPlan(request, maid)).thenReturn(bookingPlan);
+        when(strategyFactory.getStrategy(BookingType.SCHEDULED)).thenReturn(strategy);
+        when(strategy.prepareBookingPlan(request, maid)).thenReturn(bookingPlan);
         when(bookingPlanRepository.save(bookingPlan)).thenReturn(savedBookingPlan);
         when(bookingMapper.toBookMaidResponse(savedBookingPlan)).thenReturn(response);
 
@@ -102,11 +103,24 @@ class BookingServiceTest {
     }
 
     @Test
+    void holdsTheSlotsForTheConfiguredTime() {
+        Maid maid = maidOffering(ServiceType.CLEANING);
+        BookingPlan bookingPlan = newBookingPlan();
+        when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
+        when(strategyFactory.getStrategy(BookingType.SCHEDULED)).thenReturn(strategy);
+        when(strategy.prepareBookingPlan(request, maid)).thenReturn(bookingPlan);
+
+        bookingService.bookMaid(request);
+
+        assertThat(bookingPlan.getHoldExpiresAt()).isEqualTo(CREATED_AT.plusMinutes(15));
+    }
+
+    @Test
     void locksTheMaidBeforeBookingAndUnlocksAfter() {
         Maid maid = maidOffering(ServiceType.CLEANING);
         when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
-        when(strategyFactory.strategyFor(BookingType.SCHEDULED)).thenReturn(strategy);
-        when(strategy.createBookingPlan(request, maid)).thenReturn(new BookingPlan());
+        when(strategyFactory.getStrategy(BookingType.SCHEDULED)).thenReturn(strategy);
+        when(strategy.prepareBookingPlan(request, maid)).thenReturn(newBookingPlan());
 
         bookingService.bookMaid(request);
 
@@ -147,6 +161,12 @@ class BookingServiceTest {
                 .isInstanceOf(LockBusyException.class)
                 .hasMessage("maid:1 is busy, please try again");
         verifyNoInteractions(transactionTemplate, maidRepository, bookingPlanRepository);
+    }
+
+    private BookingPlan newBookingPlan() {
+        BookingPlan bookingPlan = new BookingPlan();
+        bookingPlan.setCreatedAt(CREATED_AT);
+        return bookingPlan;
     }
 
     private Maid maidOffering(ServiceType serviceType) {

@@ -2,7 +2,6 @@ package com.maidbooking.service.booking;
 
 import com.maidbooking.exception.ConflictException;
 import com.maidbooking.model.entity.Maid;
-import com.maidbooking.model.enums.BookingStatus;
 import com.maidbooking.repository.BookingPlanRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -30,9 +29,9 @@ public class MaidCalendarChecker {
             throw new ConflictException("maid " + maid.getId() + " does not work from " + startTime + " to " + endTime);
         }
 
-        boolean alreadyBooked = bookingPlanRepository.existsOverlappingVisit(maid.getId(), BookingStatus.ACTIVE_STATUSES, startTime, endTime);
+        long activeVisitCount = bookingPlanRepository.countVisitsByMaidIdOverlappingTimeRange(maid.getId(), startTime, endTime, LocalDateTime.now());
 
-        if (alreadyBooked) {
+        if (activeVisitCount > 0) {
             throw new ConflictException("maid " + maid.getId() + " is already booked between " + startTime + " and " + endTime);
         }
     }

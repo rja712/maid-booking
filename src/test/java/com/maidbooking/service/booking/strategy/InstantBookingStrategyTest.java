@@ -54,7 +54,7 @@ class InstantBookingStrategyTest {
     void createsOneVisitStartingNowRoundedToTheMinute() {
         LocalDateTime before = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
 
-        BookingPlan bookingPlan = strategy.createBookingPlan(request, maid());
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request, maid());
 
         LocalDateTime after = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES);
         assertThat(bookingPlan.getVisits()).hasSize(1);
@@ -70,7 +70,7 @@ class InstantBookingStrategyTest {
     void checksMaidCalendarForTheVisit() {
         Maid maid = maid();
 
-        BookingPlan bookingPlan = strategy.createBookingPlan(request, maid);
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request, maid);
 
         BookingVisit visit = bookingPlan.getVisits().get(0);
         verify(calendarChecker).ensureSlotIsFree(maid, visit.getStartTime(), visit.getEndTime());
@@ -80,7 +80,7 @@ class InstantBookingStrategyTest {
     void failsWhenMaidIsNotFree() {
         doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureSlotIsFree(any(), any(), any());
 
-        assertThatThrownBy(() -> strategy.createBookingPlan(request, maid()))
+        assertThatThrownBy(() -> strategy.prepareBookingPlan(request, maid()))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("maid 1 is already booked");
     }

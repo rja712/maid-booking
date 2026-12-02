@@ -26,16 +26,16 @@ class BookingStrategyFactoryTest {
     void givesTheStrategyForEachBookingType() {
         BookingStrategyFactory factory = new BookingStrategyFactory(List.of(instantStrategy, scheduledStrategy, recurringStrategy));
 
-        assertThat(factory.strategyFor(BookingType.INSTANT)).isSameAs(instantStrategy);
-        assertThat(factory.strategyFor(BookingType.SCHEDULED)).isSameAs(scheduledStrategy);
-        assertThat(factory.strategyFor(BookingType.RECURRING)).isSameAs(recurringStrategy);
+        assertThat(factory.getStrategy(BookingType.INSTANT)).isSameAs(instantStrategy);
+        assertThat(factory.getStrategy(BookingType.SCHEDULED)).isSameAs(scheduledStrategy);
+        assertThat(factory.getStrategy(BookingType.RECURRING)).isSameAs(recurringStrategy);
     }
 
     @Test
     void rejectsBookingTypeWithoutStrategy() {
         BookingStrategyFactory factory = new BookingStrategyFactory(List.of(instantStrategy));
 
-        assertThatThrownBy(() -> factory.strategyFor(BookingType.RECURRING))
+        assertThatThrownBy(() -> factory.getStrategy(BookingType.RECURRING))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("booking type RECURRING is not supported");
     }

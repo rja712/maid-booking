@@ -50,8 +50,8 @@ public class BookingService {
         }
 
         BookingPlan bookingPlan = strategyFactory
-                .strategyFor(request.bookingType())
-                .createBookingPlan(request, maid);
+                .getStrategy(request.bookingType())
+                .prepareBookingPlan(request, maid);
 
         return bookingMapper.toBookMaidResponse(bookingPlanRepository.save(bookingPlan));
     }

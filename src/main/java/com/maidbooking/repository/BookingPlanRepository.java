@@ -1,24 +1,26 @@
 package com.maidbooking.repository;
 
 import com.maidbooking.model.entity.BookingPlan;
-import com.maidbooking.model.enums.BookingStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 public interface BookingPlanRepository extends JpaRepository<BookingPlan, Long> {
 
     @Query("""
-            SELECT COUNT(visit) > 0
+            SELECT COUNT(visit)
             FROM BookingPlan plan
             JOIN plan.visits visit
             WHERE plan.maidId = :maidId
-              AND visit.status IN :statuses
+              AND (visit.status = com.maidbooking.model.enums.BookingStatus.CONFIRMED
+                   OR (visit.status = com.maidbooking.model.enums.BookingStatus.PENDING AND plan.holdExpiresAt > :now))
               AND visit.startTime < :endTime
               AND visit.endTime > :startTime
             """)
-    boolean existsOverlappingVisit(@Param("maidId") Long maidId, @Param("statuses") List<BookingStatus> statuses, @Param("startTime") LocalDateTime startTime, @Param("endTime") LocalDateTime endTime);
+    long countVisitsByMaidIdOverlappingTimeRange(@Param("maidId") Long maidId,
+                                                 @Param("startTime") LocalDateTime startTime,
+                                                 @Param("endTime") LocalDateTime endTime,
+                                                 @Param("now") LocalDateTime now);
 }

@@ -18,7 +18,7 @@ import java.util.List;
 
 @Component
 @RequiredArgsConstructor
-public class ScheduledBookingStrategy implements BookingStrategy {
+public class ScheduledBookingStrategy extends BookingStrategy {
 
     private final MaidCalendarChecker calendarChecker;
     private final PricingStrategyFactory pricingStrategyFactory;
@@ -29,7 +29,7 @@ public class ScheduledBookingStrategy implements BookingStrategy {
     }
 
     @Override
-    public BookingPlan createBookingPlan(BookMaidRequest request, Maid maid) {
+    public BookingPlan prepareBookingPlan(BookMaidRequest request, Maid maid) {
 
         LocalDateTime startTime = request.startTime();
 
@@ -42,6 +42,6 @@ public class ScheduledBookingStrategy implements BookingStrategy {
         calendarChecker.ensureSlotIsFree(maid, visit.getStartTime(), visit.getEndTime());
 
         LocalDate date = startTime.toLocalDate();
-        return new BookingPlan(request, CronUtil.oneTime(startTime), date, date, List.of(visit));
+        return newBookingPlan(request, CronUtil.oneTime(startTime), date, date, List.of(visit));
     }
 }

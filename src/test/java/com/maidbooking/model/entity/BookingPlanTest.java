@@ -7,6 +7,7 @@ import com.maidbooking.model.request.BookMaidRequest;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,18 +25,40 @@ class BookingPlanTest {
     void copiesRequestDetailsAndWaitsForPayment() {
         BookingVisit visit = new BookingVisit(MONDAY_10_AM, 60, BigDecimal.valueOf(200));
 
-        BookingPlan bookingPlan = new BookingPlan(request, "0 0 10 * * *", MONDAY, MONDAY.plusDays(1), List.of(visit));
+        BookingPlan bookingPlan = new BookingPlan(request, "0 0 10 * * *", MONDAY, MONDAY.plusDays(1), List.of(visit), Duration.ofMinutes(15));
 
         assertThat(bookingPlan.getCustomerId()).isEqualTo("customer-1");
         assertThat(bookingPlan.getMaidId()).isEqualTo(7L);
         assertThat(bookingPlan.getServiceType()).isEqualTo(ServiceType.COOKING);
         assertThat(bookingPlan.getBookingType()).isEqualTo(BookingType.RECURRING);
-        assertThat(bookingPlan.getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingStatus.PENDING);
         assertThat(bookingPlan.getCronExpression()).isEqualTo("0 0 10 * * *");
         assertThat(bookingPlan.getStartDate()).isEqualTo(MONDAY);
         assertThat(bookingPlan.getEndDate()).isEqualTo(MONDAY.plusDays(1));
         assertThat(bookingPlan.getVisits()).containsExactly(visit);
         assertThat(bookingPlan.getCreatedAt()).isNotNull();
+    }
+
+    @Test
+    void holdExpiryIsSetFromCreationTime() {
+        BookingPlan bookingPlan = planWithVisitsCosting(200, 240);
+
+        assertThat(bookingPlan.getHoldExpiresAt()).isEqualTo(bookingPlan.getCreatedAt().plusMinutes(15));
+    }
+
+    @Test
+    void holdIsLiveBeforeExpiry() {
+        BookingPlan bookingPlan = planWithVisitsCosting(200, 240);
+
+        assertThat(bookingPlan.isHoldExpired(bookingPlan.getHoldExpiresAt().minusSeconds(1))).isFalse();
+    }
+
+    @Test
+    void holdIsExpiredAtAndAfterExpiry() {
+        BookingPlan bookingPlan = planWithVisitsCosting(200, 240);
+
+        assertThat(bookingPlan.isHoldExpired(bookingPlan.getHoldExpiresAt())).isTrue();
+        assertThat(bookingPlan.isHoldExpired(bookingPlan.getHoldExpiresAt().plusSeconds(1))).isTrue();
     }
 
     @Test
@@ -68,6 +91,6 @@ class BookingPlanTest {
     private BookingPlan planWithVisitsCosting(int firstAmount, int secondAmount) {
         BookingVisit mondayVisit = new BookingVisit(MONDAY_10_AM, 60, BigDecimal.valueOf(firstAmount));
         BookingVisit tuesdayVisit = new BookingVisit(MONDAY_10_AM.plusDays(1), 60, BigDecimal.valueOf(secondAmount));
-        return new BookingPlan(request, "0 0 10 * * *", MONDAY, MONDAY.plusDays(1), List.of(mondayVisit, tuesdayVisit));
+        return new BookingPlan(request, "0 0 10 * * *", MONDAY, MONDAY.plusDays(1), List.of(mondayVisit, tuesdayVisit), Duration.ofMinutes(15));
     }
 }

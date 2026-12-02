@@ -32,12 +32,18 @@ public class AvailabilityFilter implements MaidFilter {
             Root<BookingPlan> bookingPlan = bookedMaidIds.from(BookingPlan.class);
             Join<BookingPlan, BookingVisit> visit = bookingPlan.join("visits");
 
-            Predicate isActiveVisit = visit.get("status").in(BookingStatus.ACTIVE_STATUSES);
-            Predicate overlapsRequestedTime = builder.and(
+            Predicate isConfirmed = builder.equal(visit.get("status"), BookingStatus.CONFIRMED);
+            Predicate isHeldForPayment = builder.and(
+                    builder.equal(visit.get("status"), BookingStatus.PENDING),
+                    builder.greaterThan(bookingPlan.get("holdExpiresAt"), LocalDateTime.now()));
+            Predicate isMaidBusy = builder.or(isConfirmed, isHeldForPayment);
+            Predicate isMaidSlotOverlapping = builder.and(
                     builder.lessThan(visit.get("startTime"), requestedEnd),
                     builder.greaterThan(visit.get("endTime"), requestedStart));
 
-            bookedMaidIds.select(bookingPlan.get("maidId")).where(isActiveVisit, overlapsRequestedTime);
+            Predicate isMaidUnavailable = builder.and(isMaidBusy, isMaidSlotOverlapping);
+
+            bookedMaidIds.select(bookingPlan.get("maidId")).where(isMaidUnavailable);
 
             return builder.not(maid.get("id").in(bookedMaidIds));
         };
