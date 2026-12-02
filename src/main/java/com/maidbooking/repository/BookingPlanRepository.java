@@ -14,7 +14,7 @@ public interface BookingPlanRepository extends JpaRepository<BookingPlan, Long> 
     @Query("""
             SELECT COUNT(visit) > 0
             FROM BookingPlan plan
-            JOIN bookingPlan.visits visit
+            JOIN plan.visits visit
             WHERE plan.maidId = :maidId
               AND visit.status IN :statuses
               AND visit.startTime < :endTime
