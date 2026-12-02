@@ -9,9 +9,9 @@ public record PaymentResponse(
 
         Long id,
 
-        Long planId,
+        Long bookingPlanId,
 
-        Long bookingId,
+        Long bookingVisitId,
 
         PaymentMethod method,
 

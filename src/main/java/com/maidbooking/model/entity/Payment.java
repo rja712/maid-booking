@@ -18,9 +18,9 @@ public class Payment {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    private Long planId;
+    private Long bookingPlanId;
 
-    private Long bookingId;
+    private Long bookingVisitId;
 
     @Enumerated(EnumType.STRING)
     private PaymentMethod method;

@@ -3,3 +3,7 @@ data/
 .idea/
 *.iml
 .DS_Store
+
+scripts/
+api-e2e-results.md
+.claude/launch.json

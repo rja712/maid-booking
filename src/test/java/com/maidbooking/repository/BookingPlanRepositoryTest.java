@@ -1,0 +1,120 @@
+package com.maidbooking.repository;
+
+import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.BookingVisit;
+import com.maidbooking.model.entity.Maid;
+import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingType;
+import com.maidbooking.model.enums.Gender;
+import com.maidbooking.model.enums.ServiceType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@DataJpaTest
+class BookingPlanRepositoryTest {
+
+    private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
+    private static final LocalDateTime MONDAY_12_PM = MONDAY_10_AM.plusHours(2);
+
+    @Autowired
+    private BookingPlanRepository bookingPlanRepository;
+
+    @Autowired
+    private MaidRepository maidRepository;
+
+    private Maid maid;
+
+    @BeforeEach
+    void setUp() {
+        maid = maidRepository.save(newMaid("900000000001"));
+    }
+
+    @Test
+    void findsVisitThatOverlapsTheSlot() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CONFIRMED);
+
+        assertThat(overlapExists(maid, MONDAY_10_AM.plusHours(1), MONDAY_12_PM.plusHours(1))).isTrue();
+    }
+
+    @Test
+    void findsVisitWaitingForPayment() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.PENDING_PAYMENT);
+
+        assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isTrue();
+    }
+
+    @Test
+    void ignoresVisitThatEndsWhenTheSlotStarts() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CONFIRMED);
+
+        assertThat(overlapExists(maid, MONDAY_12_PM, MONDAY_12_PM.plusHours(1))).isFalse();
+    }
+
+    @Test
+    void ignoresVisitThatStartsWhenTheSlotEnds() {
+        saveVisit(maid, MONDAY_12_PM, MONDAY_12_PM.plusHours(1), BookingStatus.CONFIRMED);
+
+        assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
+    }
+
+    @Test
+    void ignoresCancelledVisit() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CANCELLED);
+
+        assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
+    }
+
+    @Test
+    void ignoresVisitOfAnotherMaid() {
+        Maid otherMaid = maidRepository.save(newMaid("900000000002"));
+        saveVisit(otherMaid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CONFIRMED);
+
+        assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
+    }
+
+    private boolean overlapExists(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
+        return bookingPlanRepository.existsOverlappingVisit(maid.getId(), BookingStatus.ACTIVE_STATUSES, startTime, endTime);
+    }
+
+    private void saveVisit(Maid maid, LocalDateTime startTime, LocalDateTime endTime, BookingStatus status) {
+        BookingVisit visit = new BookingVisit();
+        visit.setStartTime(startTime);
+        visit.setEndTime(endTime);
+        visit.setAmount(BigDecimal.valueOf(500));
+        visit.setStatus(status);
+
+        BookingPlan bookingPlan = new BookingPlan();
+        bookingPlan.setCustomerId("customer-1");
+        bookingPlan.setMaidId(maid.getId());
+        bookingPlan.setServiceType(ServiceType.CLEANING);
+        bookingPlan.setBookingType(BookingType.SCHEDULED);
+        bookingPlan.setStatus(status);
+        bookingPlan.setCronExpression("0 0 10 4 1 *");
+        bookingPlan.setStartDate(startTime.toLocalDate());
+        bookingPlan.setEndDate(startTime.toLocalDate());
+        bookingPlan.setCreatedAt(LocalDateTime.now());
+        bookingPlan.setVisits(List.of(visit));
+        bookingPlanRepository.save(bookingPlan);
+    }
+
+    private Maid newMaid(String governmentId) {
+        Maid maid = new Maid();
+        maid.setGovernmentId(governmentId);
+        maid.setName("Test Maid");
+        maid.setGender(Gender.FEMALE);
+        maid.setLocality("Testville");
+        maid.setPricePerHour(BigDecimal.valueOf(250));
+        maid.setServiceTypes(Set.of(ServiceType.CLEANING));
+        maid.setWorkingHours(List.of());
+        return maid;
+    }
+}

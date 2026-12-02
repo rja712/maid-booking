@@ -4,9 +4,9 @@ import com.maidbooking.model.enums.PaymentMethod;
 
 public record MakePaymentRequest(
 
-        Long planId,
+        Long bookingPlanId,
 
-        Long bookingId,
+        Long bookingVisitId,
 
         PaymentMethod method) {
 }

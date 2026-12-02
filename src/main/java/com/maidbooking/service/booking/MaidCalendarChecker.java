@@ -3,7 +3,7 @@ package com.maidbooking.service.booking;
 import com.maidbooking.exception.ConflictException;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.BookingStatus;
-import com.maidbooking.repository.PlanRepository;
+import com.maidbooking.repository.BookingPlanRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class MaidCalendarChecker {
 
-    private final PlanRepository planRepository;
+    private final BookingPlanRepository bookingPlanRepository;
 
     public void ensureSlotIsFree(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
 
@@ -30,7 +30,7 @@ public class MaidCalendarChecker {
             throw new ConflictException("maid " + maid.getId() + " does not work from " + startTime + " to " + endTime);
         }
 
-        boolean alreadyBooked = planRepository.existsOverlappingBooking(maid.getId(), BookingStatus.ACTIVE_STATUSES, startTime, endTime);
+        boolean alreadyBooked = bookingPlanRepository.existsOverlappingVisit(maid.getId(), BookingStatus.ACTIVE_STATUSES, startTime, endTime);
 
         if (alreadyBooked) {
             throw new ConflictException("maid " + maid.getId() + " is already booked between " + startTime + " and " + endTime);

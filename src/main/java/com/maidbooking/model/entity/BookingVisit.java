@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 @Getter
 @Setter
 @NoArgsConstructor
-public class Booking {
+public class BookingVisit {
 
     private static final BigDecimal MINUTES_PER_HOUR = BigDecimal.valueOf(60);
 
@@ -22,8 +22,8 @@ public class Booking {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "plan_id", insertable = false, updatable = false)
-    private Long planId;
+    @Column(name = "booking_plan_id", insertable = false, updatable = false)
+    private Long bookingPlanId;
 
     private LocalDateTime startTime;
 
@@ -34,7 +34,7 @@ public class Booking {
     @Enumerated(EnumType.STRING)
     private BookingStatus status;
 
-    public Booking(LocalDateTime startTime, int durationInMinutes, BigDecimal pricePerHour) {
+    public BookingVisit(LocalDateTime startTime, int durationInMinutes, BigDecimal pricePerHour) {
         this.startTime = startTime;
         this.endTime = startTime.plusMinutes(durationInMinutes);
         this.amount = pricePerHour.multiply(BigDecimal.valueOf(durationInMinutes)).divide(MINUTES_PER_HOUR, 2, RoundingMode.HALF_UP);

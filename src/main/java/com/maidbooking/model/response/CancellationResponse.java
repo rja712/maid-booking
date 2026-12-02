@@ -8,9 +8,9 @@ public record CancellationResponse(
 
         Long id,
 
-        Long planId,
+        Long bookingPlanId,
 
-        Long bookingId,
+        Long bookingVisitId,
 
         CancellationScope scope,
 

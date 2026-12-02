@@ -1,4 +1,4 @@
-CREATE TABLE plan (
+CREATE TABLE booking_plan (
     id               BIGINT       AUTO_INCREMENT PRIMARY KEY,
     customer_id      VARCHAR(36)  NOT NULL,
     maid_id          BIGINT       NOT NULL,

@@ -17,7 +17,7 @@ import java.util.List;
 @Getter
 @Setter
 @NoArgsConstructor
-public class Plan {
+public class BookingPlan {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -43,12 +43,12 @@ public class Plan {
     private LocalDate endDate;
 
     @OneToMany(cascade = CascadeType.ALL)
-    @JoinColumn(name = "plan_id", nullable = false)
-    private List<Booking> bookings;
+    @JoinColumn(name = "booking_plan_id", nullable = false)
+    private List<BookingVisit> visits;
 
     private LocalDateTime createdAt;
 
-    public Plan(BookMaidRequest request, String cronExpression, LocalDate startDate, LocalDate endDate, List<Booking> bookings) {
+    public BookingPlan(BookMaidRequest request, String cronExpression, LocalDate startDate, LocalDate endDate, List<BookingVisit> visits) {
         this.customerId = request.customerId();
         this.maidId = request.maidId();
         this.serviceType = request.serviceType();
@@ -57,7 +57,7 @@ public class Plan {
         this.cronExpression = cronExpression;
         this.startDate = startDate;
         this.endDate = endDate;
-        this.bookings = bookings;
+        this.visits = visits;
         this.createdAt = LocalDateTime.now();
     }
 }

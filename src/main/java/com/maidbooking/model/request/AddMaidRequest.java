@@ -45,7 +45,7 @@ public record AddMaidRequest(
             return true;
         }
 
-        boolean hasOverlapHours = workingHours.stream().noneMatch(hours -> hours.overlapsAnyOf(workingHours));
-        return hasOverlapHours;
+        boolean noHoursOverlap = workingHours.stream().noneMatch(hours -> hours.overlapsAnyOf(workingHours));
+        return noHoursOverlap;
     }
 }

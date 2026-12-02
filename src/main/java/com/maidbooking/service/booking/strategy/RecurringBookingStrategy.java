@@ -1,9 +1,9 @@
 package com.maidbooking.service.booking.strategy;
 
 import com.maidbooking.exception.InvalidRequestException;
-import com.maidbooking.model.entity.Booking;
+import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
-import com.maidbooking.model.entity.Plan;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.service.booking.MaidCalendarChecker;
@@ -23,8 +23,8 @@ public class RecurringBookingStrategy implements BookingStrategy {
 
     private final MaidCalendarChecker calendarChecker;
 
-    @Value("${booking.recurring.max-bookings}")
-    private int maxBookings;
+    @Value("${booking.recurring.max-visits}")
+    private int maxVisits;
 
     @Override
     public BookingType type() {
@@ -32,31 +32,31 @@ public class RecurringBookingStrategy implements BookingStrategy {
     }
 
     @Override
-    public Plan createPlan(BookMaidRequest request, Maid maid) {
+    public BookingPlan createBookingPlan(BookMaidRequest request, Maid maid) {
 
         LocalDateTime endDateExclusive = request.endDate().plusDays(1).atStartOfDay();
-        List<LocalDateTime> startTimes = CronUtil.occurrences(request.cronExpression(), request.startTime(), endDateExclusive, maxBookings);
+        List<LocalDateTime> startTimes = CronUtil.occurrences(request.cronExpression(), request.startTime(), endDateExclusive, maxVisits);
 
         if (startTimes.isEmpty()) {
             throw new InvalidRequestException("cronExpression has no occurrence between startTime and endDate");
         }
 
-        List<Booking> bookings = startTimes.stream()
-                .map(startTime -> {
-                    Booking booking = new Booking(startTime, request.durationInMinutes(), maid.getPricePerHour());
-                    calendarChecker.ensureSlotIsFree(maid, booking.getStartTime(), booking.getEndTime());
-                    return booking;
-                })
-                .sorted(Comparator.comparing(Booking::getStartTime))
+        List<BookingVisit> visits = startTimes.stream()
+                .map(startTime -> new BookingVisit(startTime, request.durationInMinutes(), maid.getPricePerHour()))
+                .sorted(Comparator.comparing(BookingVisit::getStartTime))
                 .toList();
 
-        boolean overlapFound = IntStream.range(1, bookings.size())
-                .anyMatch(index -> bookings.get(index).getStartTime().isBefore(bookings.get(index - 1).getEndTime()));
+        boolean visitsOverlapEachOther = IntStream.range(1, visits.size())
+                .anyMatch(index -> visits.get(index).getStartTime().isBefore(visits.get(index - 1).getEndTime()));
 
-        if (overlapFound) {
-            throw new InvalidRequestException("recurring bookings overlap each other, reduce the duration or the frequency");
+        if (visitsOverlapEachOther) {
+            throw new InvalidRequestException("recurring visits overlap each other, reduce the duration or the frequency");
         }
 
-        return new Plan(request, request.cronExpression(), request.startTime().toLocalDate(), request.endDate(), bookings);
+        for (BookingVisit visit : visits) {
+            calendarChecker.ensureSlotIsFree(maid, visit.getStartTime(), visit.getEndTime());
+        }
+
+        return new BookingPlan(request, request.cronExpression(), request.startTime().toLocalDate(), request.endDate(), visits);
     }
 }

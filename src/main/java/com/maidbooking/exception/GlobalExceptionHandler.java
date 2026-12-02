@@ -46,7 +46,8 @@ public class GlobalExceptionHandler {
 
         String message = exception.getAllErrors()
                 .stream()
-                .map(ObjectError::getDefaultMessage).collect(Collectors.joining(", "));
+                .map(ObjectError::getDefaultMessage)
+                .collect(Collectors.joining(", "));
 
         return ResponseEntity
                 .badRequest()

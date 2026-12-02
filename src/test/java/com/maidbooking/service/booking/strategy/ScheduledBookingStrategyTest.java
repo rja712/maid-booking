@@ -1,0 +1,88 @@
+package com.maidbooking.service.booking.strategy;
+
+import com.maidbooking.exception.ConflictException;
+import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.BookingVisit;
+import com.maidbooking.model.entity.Maid;
+import com.maidbooking.model.enums.BookingType;
+import com.maidbooking.model.enums.ServiceType;
+import com.maidbooking.model.request.BookMaidRequest;
+import com.maidbooking.service.booking.MaidCalendarChecker;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
+
+@ExtendWith(MockitoExtension.class)
+class ScheduledBookingStrategyTest {
+
+    private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
+
+    @Mock
+    private MaidCalendarChecker calendarChecker;
+
+    @InjectMocks
+    private ScheduledBookingStrategy strategy;
+
+    private final BookMaidRequest request = new BookMaidRequest("customer-1", 1L, ServiceType.CLEANING, BookingType.SCHEDULED, MONDAY_10_AM, 120, null, null);
+
+    @Test
+    void typeIsScheduled() {
+        assertThat(strategy.type()).isEqualTo(BookingType.SCHEDULED);
+    }
+
+    @Test
+    void createsOneVisitAtTheRequestedTime() {
+        BookingPlan bookingPlan = strategy.createBookingPlan(request, maid());
+
+        assertThat(bookingPlan.getVisits()).hasSize(1);
+        BookingVisit visit = bookingPlan.getVisits().get(0);
+        assertThat(visit.getStartTime()).isEqualTo(MONDAY_10_AM);
+        assertThat(visit.getEndTime()).isEqualTo(MONDAY_10_AM.plusHours(2));
+        assertThat(visit.getAmount()).isEqualByComparingTo("500.00");
+    }
+
+    @Test
+    void planRunsOnTheVisitDayWithOneTimeCron() {
+        BookingPlan bookingPlan = strategy.createBookingPlan(request, maid());
+
+        assertThat(bookingPlan.getStartDate()).isEqualTo(MONDAY_10_AM.toLocalDate());
+        assertThat(bookingPlan.getEndDate()).isEqualTo(MONDAY_10_AM.toLocalDate());
+        assertThat(bookingPlan.getCronExpression()).isEqualTo("0 0 10 4 1 *");
+    }
+
+    @Test
+    void checksMaidCalendarForTheVisit() {
+        Maid maid = maid();
+
+        strategy.createBookingPlan(request, maid);
+
+        verify(calendarChecker).ensureSlotIsFree(maid, MONDAY_10_AM, MONDAY_10_AM.plusHours(2));
+    }
+
+    @Test
+    void failsWhenMaidIsNotFree() {
+        doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureSlotIsFree(any(), any(), any());
+
+        assertThatThrownBy(() -> strategy.createBookingPlan(request, maid()))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("maid 1 is already booked");
+    }
+
+    private Maid maid() {
+        Maid maid = new Maid();
+        maid.setId(1L);
+        maid.setPricePerHour(BigDecimal.valueOf(250));
+        return maid;
+    }
+}

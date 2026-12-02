@@ -6,7 +6,7 @@ import com.maidbooking.model.enums.ServiceType;
 
 import java.util.List;
 
-public record PlanResponse(
+public record BookingPlanResponse(
 
         Long id,
 
@@ -20,5 +20,5 @@ public record PlanResponse(
 
         BookingStatus status,
 
-        List<BookingResponse> bookings) {
+        List<BookingVisitResponse> visits) {
 }

@@ -1,6 +1,6 @@
 package com.maidbooking.model.enums;
 
 public enum CancellationScope {
-    SINGLE_BOOKING,
+    SINGLE_VISIT,
     WHOLE_PLAN
 }

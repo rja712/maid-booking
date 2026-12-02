@@ -1,8 +1,8 @@
 package com.maidbooking.service.discovery.filter;
 
-import com.maidbooking.model.entity.Booking;
+import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
-import com.maidbooking.model.entity.Plan;
 import com.maidbooking.model.enums.BookingStatus;
 import com.maidbooking.model.request.SearchMaidsRequest;
 import jakarta.persistence.criteria.Join;
@@ -29,15 +29,15 @@ public class AvailabilityFilter implements MaidFilter {
         return (maid, query, builder) -> {
 
             Subquery<Long> bookedMaidIds = query.subquery(Long.class);
-            Root<Plan> plan = bookedMaidIds.from(Plan.class);
-            Join<Plan, Booking> booking = plan.join("bookings");
+            Root<BookingPlan> bookingPlan = bookedMaidIds.from(BookingPlan.class);
+            Join<BookingPlan, BookingVisit> visit = bookingPlan.join("visits");
 
-            Predicate takesTheSlot = booking.get("status").in(BookingStatus.ACTIVE_STATUSES);
+            Predicate isActiveVisit = visit.get("status").in(BookingStatus.ACTIVE_STATUSES);
             Predicate overlapsRequestedTime = builder.and(
-                    builder.lessThan(booking.get("startTime"), requestedEnd),
-                    builder.greaterThan(booking.get("endTime"), requestedStart));
+                    builder.lessThan(visit.get("startTime"), requestedEnd),
+                    builder.greaterThan(visit.get("endTime"), requestedStart));
 
-            bookedMaidIds.select(plan.get("maidId")).where(takesTheSlot, overlapsRequestedTime);
+            bookedMaidIds.select(bookingPlan.get("maidId")).where(isActiveVisit, overlapsRequestedTime);
 
             return builder.not(maid.get("id").in(bookedMaidIds));
         };

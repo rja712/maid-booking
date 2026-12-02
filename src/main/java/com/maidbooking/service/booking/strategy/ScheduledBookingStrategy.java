@@ -1,8 +1,8 @@
 package com.maidbooking.service.booking.strategy;
 
-import com.maidbooking.model.entity.Booking;
+import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
-import com.maidbooking.model.entity.Plan;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.service.booking.MaidCalendarChecker;
@@ -26,12 +26,12 @@ public class ScheduledBookingStrategy implements BookingStrategy {
     }
 
     @Override
-    public Plan createPlan(BookMaidRequest request, Maid maid) {
+    public BookingPlan createBookingPlan(BookMaidRequest request, Maid maid) {
 
         LocalDateTime startTime = request.startTime();
-        Booking booking = new Booking(startTime, request.durationInMinutes(), maid.getPricePerHour());
-        calendarChecker.ensureSlotIsFree(maid, booking.getStartTime(), booking.getEndTime());
+        BookingVisit visit = new BookingVisit(startTime, request.durationInMinutes(), maid.getPricePerHour());
+        calendarChecker.ensureSlotIsFree(maid, visit.getStartTime(), visit.getEndTime());
         LocalDate date = startTime.toLocalDate();
-        return new Plan(request, CronUtil.oneTime(startTime), date, date, List.of(booking));
+        return new BookingPlan(request, CronUtil.oneTime(startTime), date, date, List.of(visit));
     }
 }
