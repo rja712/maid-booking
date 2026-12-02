@@ -34,11 +34,18 @@ public record AddMaidRequest(
         @NotEmpty(message = "workingHours is required")
         List<@Valid @NotNull(message = "workingHours must not contain empty entries") WorkingHoursRequest> workingHours) {
 
-    @AssertTrue(message = "working hours on the same day must not overlap")
-    public boolean isWorkingHoursNotOverlapping() {
-        if (workingHours == null || !workingHours.stream().allMatch(hours -> hours != null && hours.isComplete())) {
+    @AssertTrue(message = "working hours must not overlap on any day")
+    public boolean isWorkingHoursWithoutOverlap() {
+        if (workingHours == null) {
             return true;
         }
-        return workingHours.stream().noneMatch(hours -> workingHours.stream().anyMatch(other -> other != hours && hours.overlaps(other)));
+
+        boolean hasInvalidHours = workingHours.stream().anyMatch(hours -> hours == null || hours.isInvalid());
+        if (hasInvalidHours) {
+            return true;
+        }
+
+        boolean hasOverlapHours = workingHours.stream().noneMatch(hours -> hours.overlapsAnyOf(workingHours));
+        return hasOverlapHours;
     }
 }

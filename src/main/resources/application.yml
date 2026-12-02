@@ -5,7 +5,7 @@ spring:
   application:
     name: maid-booking
   datasource:
-    url: jdbc:h2:file:./data/maid-booking;AUTO_SERVER=TRUE
+    url: jdbc:h2:file:./data/maid-booking;AUTO_SERVER=TRUE;DEFAULT_LOCK_TIMEOUT=100
     username: sa
     password:
   flyway:
@@ -20,3 +20,7 @@ spring:
     format:
       date: iso
       date-time: iso
+
+booking:
+  recurring:
+    max-bookings: 100

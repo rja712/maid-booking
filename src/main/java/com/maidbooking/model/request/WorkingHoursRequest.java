@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.util.List;
 
 public record WorkingHoursRequest(
 
@@ -22,11 +23,24 @@ public record WorkingHoursRequest(
         return startTime == null || endTime == null || endTime.isAfter(startTime);
     }
 
-    public boolean isComplete() {
-        return dayOfWeek != null && startTime != null && endTime != null && endTime.isAfter(startTime);
+    public boolean isInvalid() {
+        boolean hasMissingField = dayOfWeek == null || startTime == null || endTime == null;
+        if (hasMissingField) {
+            return true;
+        }
+        return endTime.isBefore(startTime) || endTime.equals(startTime);
     }
 
-    public boolean overlaps(WorkingHoursRequest other) {
-        return dayOfWeek == other.dayOfWeek && startTime.isBefore(other.endTime) && other.startTime.isBefore(endTime);
+    public boolean overlapsAnyOf(List<WorkingHoursRequest> allHours) {
+        return allHours.stream()
+                .anyMatch(otherHours -> {
+
+                    boolean isDifferentEntry = otherHours != this;
+                    boolean isSameDay = dayOfWeek == otherHours.dayOfWeek;
+                    boolean startsBeforeOtherEnds = startTime.isBefore(otherHours.endTime);
+                    boolean endsAfterOtherStarts = endTime.isAfter(otherHours.startTime);
+
+                    return isDifferentEntry && isSameDay && startsBeforeOtherEnds && endsAfterOtherStarts;
+                });
     }
 }

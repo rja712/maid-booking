@@ -2,17 +2,22 @@ package com.maidbooking.controller;
 
 import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.model.response.PlanResponse;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import com.maidbooking.service.booking.BookingService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
 
 @RestController
+@RequiredArgsConstructor
 @RequestMapping("/api/bookings")
 public class BookingController {
 
+    private final BookingService bookingService;
+
     @PostMapping
-    public PlanResponse bookMaid(@RequestBody BookMaidRequest request) {
-        throw new UnsupportedOperationException("TODO");
+    @ResponseStatus(HttpStatus.CREATED)
+    public PlanResponse bookMaid(@Valid @RequestBody BookMaidRequest request) {
+        return bookingService.bookMaid(request);
     }
 }
