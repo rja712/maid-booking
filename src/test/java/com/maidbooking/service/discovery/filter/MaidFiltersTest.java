@@ -144,7 +144,7 @@ class MaidFiltersTest {
     @Test
     void findsMaidForRequestedDateEvenWhenSheHasABookingThatDay() {
         Maid maid = saveMaid("part-booked");
-        saveVisit(maid, at(10), at(12), BookingVisitStatus.CONFIRMED);
+        saveVisit(maid, at(10), at(12), BookingPlanStatus.CONFIRMED);
 
         List<String> found = search(cleaningRequestOn(MONDAY));
 
@@ -195,7 +195,7 @@ class MaidFiltersTest {
     @Test
     void skipsMaidWithConfirmedBookingOverlappingRequestedTime() {
         Maid maid = saveMaid("maid");
-        saveVisit(maid, at(10), at(12), BookingVisitStatus.CONFIRMED);
+        saveVisit(maid, at(10), at(12), BookingPlanStatus.CONFIRMED);
 
         List<String> found = search(cleaningRequestBetween(at(11), at(13)));
 
@@ -205,7 +205,7 @@ class MaidFiltersTest {
     @Test
     void skipsMaidWithPendingPaymentBookingOverlappingRequestedTime() {
         Maid maid = saveMaid("maid");
-        saveVisit(maid, at(10), at(12), BookingVisitStatus.PENDING);
+        saveVisit(maid, at(10), at(12), BookingPlanStatus.HELD);
 
         List<String> found = search(cleaningRequestBetween(at(11), at(13)));
 
@@ -215,7 +215,8 @@ class MaidFiltersTest {
     @Test
     void keepsMaidWhenHerPendingPaymentHoldHasExpired() {
         Maid maid = saveMaid("maid");
-        BookingPlan bookingPlan = newBookingPlan(maid, BookingType.SCHEDULED, List.of(newVisit(at(10), at(12), BookingVisitStatus.PENDING)));
+        BookingPlan bookingPlan = newBookingPlan(maid, BookingType.SCHEDULED, List.of(newVisit(at(10), at(12))));
+        bookingPlan.setStatus(BookingPlanStatus.HELD);
         bookingPlan.setHoldExpiresAt(LocalDateTime.now().minusMinutes(1));
         bookingPlanRepository.save(bookingPlan);
 
@@ -225,9 +226,22 @@ class MaidFiltersTest {
     }
 
     @Test
+    void skipsMaidWhosePaymentIsInProgressEvenWhenHoldHasExpired() {
+        Maid maid = saveMaid("maid");
+        BookingPlan bookingPlan = newBookingPlan(maid, BookingType.SCHEDULED, List.of(newVisit(at(10), at(12))));
+        bookingPlan.setHoldExpiresAt(LocalDateTime.now().minusMinutes(1));
+        bookingPlan.setStatus(BookingPlanStatus.PAYMENT_IN_PROGRESS);
+        bookingPlanRepository.save(bookingPlan);
+
+        List<String> found = search(cleaningRequestBetween(at(11), at(13)));
+
+        assertThat(found).isEmpty();
+    }
+
+    @Test
     void keepsMaidWhenHerBookingEndsExactlyWhenRequestedTimeStarts() {
         Maid maid = saveMaid("maid");
-        saveVisit(maid, at(10), at(12), BookingVisitStatus.CONFIRMED);
+        saveVisit(maid, at(10), at(12), BookingPlanStatus.CONFIRMED);
 
         List<String> found = search(cleaningRequestBetween(at(12), at(14)));
 
@@ -237,7 +251,7 @@ class MaidFiltersTest {
     @Test
     void keepsMaidWhenHerBookingStartsExactlyWhenRequestedTimeEnds() {
         Maid maid = saveMaid("maid");
-        saveVisit(maid, at(12), at(14), BookingVisitStatus.CONFIRMED);
+        saveVisit(maid, at(12), at(14), BookingPlanStatus.CONFIRMED);
 
         List<String> found = search(cleaningRequestBetween(at(10), at(12)));
 
@@ -247,7 +261,7 @@ class MaidFiltersTest {
     @Test
     void keepsMaidWhoseOverlappingBookingIsCancelled() {
         Maid maid = saveMaid("maid");
-        saveVisit(maid, at(10), at(12), BookingVisitStatus.CANCELLED);
+        saveCancelledVisit(maid, at(10), at(12));
 
         List<String> found = search(cleaningRequestBetween(at(11), at(13)));
 
@@ -258,7 +272,7 @@ class MaidFiltersTest {
     void keepsMaidWhenOnlyAnotherMaidIsBooked() {
         Maid busyMaid = saveMaid("busy");
         saveMaid("free");
-        saveVisit(busyMaid, at(10), at(12), BookingVisitStatus.CONFIRMED);
+        saveVisit(busyMaid, at(10), at(12), BookingPlanStatus.CONFIRMED);
 
         List<String> found = search(cleaningRequestBetween(at(11), at(13)));
 
@@ -270,8 +284,8 @@ class MaidFiltersTest {
         Maid maid = saveMaid("maid");
         LocalDate wednesday = MONDAY.plusDays(2);
         LocalDate tuesday = MONDAY.plusDays(1);
-        BookingVisit mondayVisit = newVisit(at(10), at(12), BookingVisitStatus.CONFIRMED);
-        BookingVisit wednesdayVisit = newVisit(wednesday.atTime(10, 0), wednesday.atTime(12, 0), BookingVisitStatus.CONFIRMED);
+        BookingVisit mondayVisit = newVisit(at(10), at(12));
+        BookingVisit wednesdayVisit = newVisit(wednesday.atTime(10, 0), wednesday.atTime(12, 0));
         bookingPlanRepository.save(newBookingPlan(maid, BookingType.RECURRING, List.of(mondayVisit, wednesdayVisit)));
 
         List<String> wednesdaySearch = search(cleaningRequestBetween(wednesday.atTime(10, 0), wednesday.atTime(12, 0)));
@@ -287,7 +301,7 @@ class MaidFiltersTest {
         saveMaidOffering("wrong-service", ServiceType.COOKING);
         saveMaidWithRating("low-rating", 3.0);
         Maid bookedMaid = saveMaid("booked");
-        saveVisit(bookedMaid, at(10), at(12), BookingVisitStatus.CONFIRMED);
+        saveVisit(bookedMaid, at(10), at(12), BookingPlanStatus.CONFIRMED);
 
         List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, at(11), at(13), 4.0, null, null));
 
@@ -354,8 +368,16 @@ class MaidFiltersTest {
                 .toList();
     }
 
-    private void saveVisit(Maid maid, LocalDateTime start, LocalDateTime end, BookingVisitStatus status) {
-        bookingPlanRepository.save(newBookingPlan(maid, BookingType.SCHEDULED, List.of(newVisit(start, end, status))));
+    private void saveVisit(Maid maid, LocalDateTime start, LocalDateTime end, BookingPlanStatus planStatus) {
+        BookingPlan bookingPlan = newBookingPlan(maid, BookingType.SCHEDULED, List.of(newVisit(start, end)));
+        bookingPlan.setStatus(planStatus);
+        bookingPlanRepository.save(bookingPlan);
+    }
+
+    private void saveCancelledVisit(Maid maid, LocalDateTime start, LocalDateTime end) {
+        BookingVisit visit = newVisit(start, end);
+        visit.setStatus(BookingVisitStatus.CANCELLED);
+        bookingPlanRepository.save(newBookingPlan(maid, BookingType.SCHEDULED, List.of(visit)));
     }
 
     private BookingPlan newBookingPlan(Maid maid, BookingType bookingType, List<BookingVisit> visits) {
@@ -374,12 +396,12 @@ class MaidFiltersTest {
         return bookingPlan;
     }
 
-    private BookingVisit newVisit(LocalDateTime start, LocalDateTime end, BookingVisitStatus status) {
+    private BookingVisit newVisit(LocalDateTime start, LocalDateTime end) {
         BookingVisit visit = new BookingVisit();
         visit.setStartTime(start);
         visit.setEndTime(end);
         visit.setAmount(BigDecimal.valueOf(400));
-        visit.setStatus(status);
+        visit.setStatus(BookingVisitStatus.BOOKED);
         return visit;
     }
 }

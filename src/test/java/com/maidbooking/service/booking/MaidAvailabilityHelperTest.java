@@ -47,7 +47,7 @@ class MaidAvailabilityHelperTest {
 
     @Test
     void passesWhenSlotIsInsideWorkingHoursAndFree() {
-        when(bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(0L);
+        when(bookingPlanRepository.countActiveVisitByMaidByTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(0L);
 
         assertThatCode(() -> calendarChecker.isAvailable(maid, MONDAY_10_AM, MONDAY_12_PM)).doesNotThrowAnyException();
     }
@@ -56,7 +56,7 @@ class MaidAvailabilityHelperTest {
     void passesWhenSlotExactlyMatchesWorkingHours() {
         LocalDateTime shiftStart = MONDAY_10_AM.withHour(9);
         LocalDateTime shiftEnd = MONDAY_10_AM.withHour(17);
-        when(bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(anyLong(), any(), any(), any())).thenReturn(0L);
+        when(bookingPlanRepository.countActiveVisitByMaidByTimeRange(anyLong(), any(), any(), any())).thenReturn(0L);
 
         assertThatCode(() -> calendarChecker.isAvailable(maid, shiftStart, shiftEnd)).doesNotThrowAnyException();
     }
@@ -87,7 +87,7 @@ class MaidAvailabilityHelperTest {
 
     @Test
     void rejectsSlotWhenMaidIsAlreadyBooked() {
-        when(bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(1L);
+        when(bookingPlanRepository.countActiveVisitByMaidByTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(1L);
 
         assertThatThrownBy(() -> calendarChecker.isAvailable(maid, MONDAY_10_AM, MONDAY_12_PM))
                 .isInstanceOf(ConflictException.class)

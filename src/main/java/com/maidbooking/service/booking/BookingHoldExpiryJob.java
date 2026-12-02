@@ -17,9 +17,6 @@ public class BookingHoldExpiryJob {
 
     @Scheduled(fixedDelayString = "${booking.hold.cleanup-interval}")
     public void expireOverdueHolds() {
-        transactionTemplate.executeWithoutResult(status -> {
-            bookingPlanRepository.markBookingPlanExpired(LocalDateTime.now());
-            bookingPlanRepository.markBookingVisitExpired();
-        });
+        transactionTemplate.executeWithoutResult(status -> bookingPlanRepository.markBookingPlanExpired(LocalDateTime.now()));
     }
 }

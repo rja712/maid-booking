@@ -28,10 +28,9 @@ class BookingVisitTest {
     }
 
     @Test
-    void newVisitWaitsForPaymentAndHasNoPayment() {
+    void newVisitIsBooked() {
         BookingVisit visit = new BookingVisit(MONDAY_10_AM, 60, BigDecimal.valueOf(200));
 
-        assertThat(visit.getStatus()).isEqualTo(BookingVisitStatus.PENDING);
-        assertThat(visit.getPaymentId()).isNull();
+        assertThat(visit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
     }
 }

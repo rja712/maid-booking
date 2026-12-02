@@ -31,12 +31,10 @@ public class BookingVisit {
     @Enumerated(EnumType.STRING)
     private BookingVisitStatus status;
 
-    private Long paymentId;
-
     public BookingVisit(LocalDateTime startTime, int durationInMinutes, BigDecimal amount) {
         this.startTime = startTime;
         this.endTime = startTime.plusMinutes(durationInMinutes);
         this.amount = amount;
-        this.status = BookingVisitStatus.PENDING;
+        this.status = BookingVisitStatus.BOOKED;
     }
 }

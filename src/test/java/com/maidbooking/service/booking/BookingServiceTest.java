@@ -90,7 +90,7 @@ class BookingServiceTest {
         Maid maid = maidOffering(ServiceType.CLEANING);
         BookingPlan bookingPlan = newBookingPlan();
         BookingPlan savedBookingPlan = new BookingPlan();
-        BookingResponse response = new BookingResponse(10L, BookingPlanStatus.PENDING, BigDecimal.valueOf(250), CREATED_AT.plusMinutes(15), List.of());
+        BookingResponse response = new BookingResponse(10L, BookingPlanStatus.HELD, BigDecimal.valueOf(250), CREATED_AT.plusMinutes(15), List.of());
         when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
         when(strategyFactory.getStrategy(BookingType.SCHEDULED)).thenReturn(strategy);
         when(strategy.prepareBookingPlan(request, maid)).thenReturn(bookingPlan);

@@ -14,35 +14,25 @@ public interface BookingPlanRepository extends JpaRepository<BookingPlan, Long> 
     @Query("""
             UPDATE BookingPlan plan
             SET plan.status = com.maidbooking.model.enums.BookingPlanStatus.EXPIRED
-            WHERE plan.status = com.maidbooking.model.enums.BookingPlanStatus.PENDING
+            WHERE plan.status = com.maidbooking.model.enums.BookingPlanStatus.HELD
               AND plan.holdExpiresAt <= :now
             """)
     void markBookingPlanExpired(@Param("now") LocalDateTime now);
-
-    @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("""
-            UPDATE BookingVisit visit
-            SET visit.status = com.maidbooking.model.enums.BookingVisitStatus.EXPIRED
-            WHERE visit.status = com.maidbooking.model.enums.BookingVisitStatus.PENDING
-              AND visit.bookingPlanId IN (
-                  SELECT plan.id
-                  FROM BookingPlan plan
-                  WHERE plan.status = com.maidbooking.model.enums.BookingPlanStatus.EXPIRED)
-            """)
-    void markBookingVisitExpired();
 
     @Query("""
             SELECT COUNT(visit)
             FROM BookingPlan plan
             JOIN plan.visits visit
             WHERE plan.maidId = :maidId
-              AND (visit.status = com.maidbooking.model.enums.BookingVisitStatus.CONFIRMED
-                   OR (visit.status = com.maidbooking.model.enums.BookingVisitStatus.PENDING AND plan.holdExpiresAt > :now))
+              AND visit.status = com.maidbooking.model.enums.BookingVisitStatus.BOOKED
+              AND (plan.status = com.maidbooking.model.enums.BookingPlanStatus.CONFIRMED
+                   OR plan.status = com.maidbooking.model.enums.BookingPlanStatus.PAYMENT_IN_PROGRESS
+                   OR (plan.status = com.maidbooking.model.enums.BookingPlanStatus.HELD AND plan.holdExpiresAt > :now))
               AND visit.startTime < :endTime
               AND visit.endTime > :startTime
             """)
-    long countBookingVisitByAvailableMaidByTimeRange(@Param("maidId") Long maidId,
-                                                     @Param("startTime") LocalDateTime startTime,
-                                                     @Param("endTime") LocalDateTime endTime,
-                                                     @Param("now") LocalDateTime now);
+    long countActiveVisitByMaidByTimeRange(@Param("maidId") Long maidId,
+                                           @Param("startTime") LocalDateTime startTime,
+                                           @Param("endTime") LocalDateTime endTime,
+                                           @Param("now") LocalDateTime now);
 }

@@ -29,7 +29,7 @@ public class MaidAvailabilityHelper {
             throw new ConflictException("maid " + maid.getId() + " does not work from " + startTime + " to " + endTime);
         }
 
-        long activeVisitCount = bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(maid.getId(), startTime, endTime, LocalDateTime.now());
+        long activeVisitCount = bookingPlanRepository.countActiveVisitByMaidByTimeRange(maid.getId(), startTime, endTime, LocalDateTime.now());
 
         if (activeVisitCount > 0) {
             throw new ConflictException("maid " + maid.getId() + " is already booked between " + startTime + " and " + endTime);

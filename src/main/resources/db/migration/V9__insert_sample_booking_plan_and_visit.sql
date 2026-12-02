@@ -2,4 +2,4 @@ INSERT INTO booking_plan (customer_id, maid_id, service_type, booking_type, stat
     ('customer-001', 1, 'CLEANING', 'SCHEDULED', 'CONFIRMED', '0 0 10 7 12 *', DATE '2026-12-07', DATE '2026-12-07', TIMESTAMP '2026-12-02 10:00:00', TIMESTAMP '2026-12-02 10:15:00');
 
 INSERT INTO booking_visit (booking_plan_id, start_time, end_time, amount, status) VALUES
-    (1, TIMESTAMP '2026-12-07 10:00:00', TIMESTAMP '2026-12-07 12:00:00', 500.00, 'CONFIRMED');
+    (1, TIMESTAMP '2026-12-07 10:00:00', TIMESTAMP '2026-12-07 12:00:00', 500.00, 'BOOKED');

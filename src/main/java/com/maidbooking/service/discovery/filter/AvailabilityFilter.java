@@ -3,6 +3,7 @@ package com.maidbooking.service.discovery.filter;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
+import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.BookingVisitStatus;
 import com.maidbooking.model.request.SearchMaidsRequest;
 import jakarta.persistence.criteria.Join;
@@ -28,24 +29,26 @@ public class AvailabilityFilter implements MaidFilter {
 
         return (maid, query, builder) -> {
 
-            Subquery<Long> bookedMaidIds = query.subquery(Long.class);
-            Root<BookingPlan> bookingPlan = bookedMaidIds.from(BookingPlan.class);
-            Join<BookingPlan, BookingVisit> visit = bookingPlan.join("visits");
+            Subquery<Long> busyMaidIds = query.subquery(Long.class);
+            Root<BookingPlan> plan = busyMaidIds.from(BookingPlan.class);
+            Join<BookingPlan, BookingVisit> visit = plan.join("visits");
 
-            Predicate isConfirmed = builder.equal(visit.get("status"), BookingVisitStatus.CONFIRMED);
-            Predicate isHeldForPayment = builder.and(
-                    builder.equal(visit.get("status"), BookingVisitStatus.PENDING),
-                    builder.greaterThan(bookingPlan.get("holdExpiresAt"), LocalDateTime.now()));
-            Predicate isMaidBusy = builder.or(isConfirmed, isHeldForPayment);
-            Predicate isMaidSlotOverlapping = builder.and(
+            Predicate isVisitBooked = builder.equal(visit.get("status"), BookingVisitStatus.BOOKED);
+            Predicate isPlanPaidOrBeingPaid = plan.get("status").in(BookingPlanStatus.CONFIRMED, BookingPlanStatus.PAYMENT_IN_PROGRESS);
+            Predicate isPlanPendingWithLiveHold = builder.and(
+                    builder.equal(plan.get("status"), BookingPlanStatus.HELD),
+                    builder.greaterThan(plan.get("holdExpiresAt"), LocalDateTime.now()));
+            Predicate isPlanBlockingMaid = builder.or(isPlanPaidOrBeingPaid, isPlanPendingWithLiveHold);
+            Predicate isVisitOverlapsWithOtherVisit = builder.and(
                     builder.lessThan(visit.get("startTime"), requestedEnd),
                     builder.greaterThan(visit.get("endTime"), requestedStart));
 
-            Predicate isMaidUnavailable = builder.and(isMaidBusy, isMaidSlotOverlapping);
+            busyMaidIds.select(plan.get("maidId")).where(
+                    isVisitBooked,
+                    isPlanBlockingMaid,
+                    isVisitOverlapsWithOtherVisit);
 
-            bookedMaidIds.select(bookingPlan.get("maidId")).where(isMaidUnavailable);
-
-            return builder.not(maid.get("id").in(bookedMaidIds));
+            return builder.not(maid.get("id").in(busyMaidIds));
         };
     }
 }
