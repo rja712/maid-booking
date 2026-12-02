@@ -1,0 +1,234 @@
+# Maid Booking
+
+Backend for a maid booking app. You can add maids, search them, book them, pay and cancel.
+
+Java 17, Spring Boot 3.5, Maven, H2 database, Flyway.
+
+## How to run
+
+You need Java 17 or above and Maven.
+
+```bash
+mvn spring-boot:run
+```
+
+App starts on `http://localhost:8080`.
+
+To run the tests:
+
+```bash
+mvn test
+```
+
+Important: the database is wiped and rebuilt on every start. Flyway runs clean and migrate each time. Sample maids are loaded from `V8__insert_sample_maids.sql`. So do not expect your data to stay after a restart.
+
+## How to use
+
+The Postman collection "Maid Booking" has every API with tests. Run the folders in this order: Maid Onboarding, Discovery, Booking, Payment, Cancellation. Cancellation needs a paid plan, so it must run after Payment.
+
+All errors come back as `{"message": "..."}` with 400, 404 or 409.
+
+### 1. Add a maid
+
+`POST /api/maids`
+
+```json
+{
+  "name": "Farah",
+  "governmentId": "123456789012",
+  "gender": "FEMALE",
+  "locality": "Whitefield",
+  "serviceTypes": ["CLEANING"],
+  "pricePerHour": 300,
+  "workingHours": [
+    {"dayOfWeek": "MONDAY", "startTime": "09:00", "endTime": "17:00"}
+  ]
+}
+```
+
+- governmentId is a 12 digit Aadhaar number. Same governmentId twice gives 409.
+- Working hours on the same day must not overlap.
+
+### 2. Search maids
+
+`GET /api/maids/search?locality=Whitefield&serviceType=CLEANING`
+
+Optional filters:
+
+- `startTime` and `endTime` - only maids who are free for this time. Same day only.
+- `date` - only maids who work on this day. Give either date or a time range, not both.
+- `minRating`, `maxPricePerHour`, `gender`
+
+To add a new filter, add a new `MaidFilter` class. The search picks it up on its own.
+
+### 3. Book a maid
+
+`POST /api/bookings`
+
+Three booking types:
+
+- `INSTANT` - starts now. Do not send startTime.
+- `SCHEDULED` - one visit at startTime.
+- `RECURRING` - many visits from a cron, for example every weekday at 10am, till endDate.
+
+```json
+{
+  "customerId": "customer-1",
+  "maidId": 6,
+  "serviceType": "CLEANING",
+  "bookingType": "RECURRING",
+  "startTime": "2026-12-21T10:00",
+  "durationInMinutes": 60,
+  "cronExpression": "0 0 10 * * MON-FRI",
+  "endDate": "2026-12-25"
+}
+```
+
+- The response has the plan id, the visit ids, the total amount and `holdExpiresAt`.
+- The plan starts as `HELD`. You have 15 minutes to pay. After that the slot is released.
+- SCHEDULED and RECURRING must start at least 15 minutes from now. For sooner, use INSTANT.
+- If even one visit of a recurring plan clashes, the whole booking is rejected.
+- A recurring plan can have at most 100 visits.
+
+### 4. Pay
+
+`POST /api/payments` with header `Idempotency-Key: <any unique string>`
+
+```json
+{
+  "bookingPlanId": 4,
+  "method": "UPI"
+}
+```
+
+- Methods: `CARD`, `UPI`, `WALLET`.
+- One payment covers the whole plan, all visits upfront. Each visit still keeps its own amount, so a single visit can be refunded later.
+- Same key again gives back the same payment. No second charge.
+- Payment gateway is a mock. It answers at random: 80% success (201), 10% failed (402), 10% pending (202). A pending payment is settled by a background job.
+
+### 5. Cancel
+
+`POST /api/cancellations`
+
+```json
+{"scope": "SINGLE_VISIT", "id": 13}
+```
+
+```json
+{"scope": "WHOLE_PLAN", "id": 8}
+```
+
+- For SINGLE_VISIT, id is the visit id. For WHOLE_PLAN, id is the plan id.
+- Only paid plans can be cancelled.
+- Only visits that have not started are cancelled. Past visits stay as they are.
+- After a cancel the plan becomes `TERMINATED`. Remaining visits stay booked.
+- The cancelled slot is free again right away. Anyone can book it.
+- Cancelling the same visit again is fine. It just cancels nothing.
+- Refund is not paid in the same call. One refund row is saved per visit, and a background job pays it within a minute.
+
+Refund policy: full refund if you cancel 24 hours or more before the visit, 50% after that.
+
+## How it works
+
+### Statuses
+
+```
+Plan:    HELD -> PAYMENT_IN_PROGRESS -> CONFIRMED -> TERMINATED
+         HELD -> EXPIRED (hold time over, not paid)
+Visit:   BOOKED -> CANCELLED
+Payment: PENDING -> SUCCESS or FAILED
+Refund:  PENDING -> PAYMENT_IN_PROGRESS -> REFUNDED
+```
+
+A failed payment puts the plan back to HELD. A failed refund puts the refund back to PENDING, so the job tries again.
+
+### When is a maid busy
+
+A visit blocks the maid only if the visit is BOOKED and its plan is one of these:
+
+- CONFIRMED or TERMINATED
+- PAYMENT_IN_PROGRESS
+- HELD, and the hold time is not over yet
+
+Booking and search both use this same rule.
+
+### No double booking
+
+- Booking, paying and cancelling all take a lock on the maid (`maid:{id}`). So two people cannot change the same maid's calendar at the same time.
+- The lock is held only for a few milliseconds. The payment gateway call happens after the lock is released.
+- While money is moving, the plan is PAYMENT_IN_PROGRESS. That status keeps the slot blocked, even if the hold time runs out.
+
+### Payment safety
+
+- We save the payment as PENDING first, then call the gateway, then update it. So we never charge without a record.
+- The payment id is sent to the gateway as its idempotency key. Asking again never charges twice.
+- If the gateway does not answer, the payment stays PENDING. A job asks the gateway again every minute until it gets a clear answer.
+
+### Background jobs
+
+| Job | Every | What it does |
+|---|---|---|
+| BookingHoldExpiryJob | 1 min | Marks unpaid plans as EXPIRED once the hold is over |
+| PaymentReconciliationJob | 1 min | Retries payments stuck in PENDING for more than 2 minutes |
+| RefundProcessingJob | 1 min | Pays out PENDING refunds |
+
+### Where to plug in new things
+
+Each of these is an interface or base class with a factory. Add a new class, nothing else changes.
+
+| What | Base | Picked by |
+|---|---|---|
+| Booking type | `BookingStrategy` | bookingType in request |
+| Pricing | `PricingStrategy` | `booking.pricing.type` |
+| Refund policy | `RefundPolicy` | `booking.refund.policy` |
+| Payment method | `PaymentProcessor` | method in request |
+| Lock | `LockProvider` | `booking.lock.type` |
+| Search filter | `MaidFilter` | always on |
+
+## Config
+
+All in `application.yml`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| booking.hold.ttl | 15m | Time to pay after booking. Also the minimum lead time. |
+| booking.recurring.max-visits | 100 | Max visits in one recurring plan |
+| booking.lock.type | local | local only for now |
+| booking.lock.wait-timeout | 2s | How long to wait for the maid lock before 409 |
+| booking.pricing.type | standard | standard or weekend |
+| booking.pricing.weekend-surcharge-percent | 20 | Extra on Saturday and Sunday |
+| booking.refund.policy | time-based | time-based or full |
+| booking.refund.full-refund-before | 24h | Cancel before this for a full refund |
+| booking.payment.stuck-after | 2m | When a pending payment counts as stuck |
+
+## Do
+
+- Send a new Idempotency-Key for every new payment. Reuse it only to retry the same payment.
+- Pay within 15 minutes of booking.
+- Use INSTANT for a visit that starts in less than 15 minutes.
+- Run only one instance of the app. See below.
+
+## Do not
+
+- Do not run two instances. The lock lives in memory, so two instances can double book. The refund job can also pay the same refund twice.
+- Do not keep data you care about in this database. It is wiped on every start.
+- Do not reuse an Idempotency-Key for a different plan. You will just get the old payment back, not a new one.
+- Do not cancel an unpaid plan. Let the hold expire.
+
+## Assumptions
+
+- A customer is just a customerId string. No login.
+- A visit cannot cross midnight.
+- Search with a time range checks one day only.
+- One payment per plan, paid upfront for all visits.
+- A refund goes back through the same method that was used to pay.
+- The payment gateway is a mock with random answers.
+
+## Not done / with more time
+
+- Redis lock so it can run on more than one instance.
+- A unique DB constraint as a safety net for overlapping visits (needs Postgres).
+- Retry limit and alert for a payment or refund that keeps failing. Today it retries forever.
+- API to see refund status for a plan.
+- Swagger / OpenAPI docs.
+- Turn off the Flyway clean on start before any real use.
