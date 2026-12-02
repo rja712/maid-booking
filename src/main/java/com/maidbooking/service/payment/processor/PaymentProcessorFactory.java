@@ -1,8 +1,7 @@
-package com.maidbooking.service.payment.processor.implementations;
+package com.maidbooking.service.payment.processor;
 
 import com.maidbooking.exception.InvalidRequestException;
 import com.maidbooking.model.enums.PaymentMethod;
-import com.maidbooking.service.payment.processor.PaymentProcessor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

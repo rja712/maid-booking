@@ -1,0 +1,60 @@
+package com.maidbooking.mock;
+
+import com.maidbooking.model.enums.PaymentStatus;
+import com.maidbooking.model.request.PaymentGatewayRequest;
+import com.maidbooking.model.response.PaymentGatewayResponse;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.util.concurrent.atomic.AtomicLong;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class MockPaymentGatewayTest {
+
+    private static final AtomicLong PAYMENT_ID = new AtomicLong(900_000L);
+
+    @Test
+    void answersSuccessFailedOrPending() {
+        PaymentGatewayResponse response = MockPaymentGateway.initiatePayment(newRequest());
+
+        assertThat(response.status()).isIn(PaymentStatus.SUCCESS, PaymentStatus.FAILED, PaymentStatus.PENDING);
+    }
+
+    @Test
+    void settledAnswerIsRepeatedForTheSamePayment() {
+        PaymentGatewayRequest request = newRequest();
+        PaymentGatewayResponse settled = askUntilSettled(request);
+
+        PaymentGatewayResponse retry = MockPaymentGateway.initiatePayment(request);
+
+        assertThat(retry).isEqualTo(settled);
+    }
+
+    @Test
+    void successCarriesAGatewayReference() {
+        PaymentGatewayResponse success = askUntilSuccess();
+
+        assertThat(success.gatewayReference()).startsWith("MOCK-");
+    }
+
+    private PaymentGatewayResponse askUntilSettled(PaymentGatewayRequest request) {
+        PaymentGatewayResponse response = MockPaymentGateway.initiatePayment(request);
+        while (response.status() == PaymentStatus.PENDING) {
+            response = MockPaymentGateway.initiatePayment(request);
+        }
+        return response;
+    }
+
+    private PaymentGatewayResponse askUntilSuccess() {
+        PaymentGatewayResponse response = MockPaymentGateway.initiatePayment(newRequest());
+        while (response.status() != PaymentStatus.SUCCESS) {
+            response = MockPaymentGateway.initiatePayment(newRequest());
+        }
+        return response;
+    }
+
+    private PaymentGatewayRequest newRequest() {
+        return new PaymentGatewayRequest(PAYMENT_ID.incrementAndGet(), BigDecimal.TEN);
+    }
+}

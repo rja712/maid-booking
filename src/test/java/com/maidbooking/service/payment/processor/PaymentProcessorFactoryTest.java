@@ -1,17 +1,19 @@
-package com.maidbooking.service.payment.processor.implementations;
+package com.maidbooking.service.payment.processor;
 
 import com.maidbooking.exception.InvalidRequestException;
+import com.maidbooking.mock.MockPaymentGateway;
 import com.maidbooking.model.enums.PaymentMethod;
-import com.maidbooking.model.enums.PaymentStatus;
-import com.maidbooking.service.payment.processor.model.request.PaymentGatewayRequest;
-import com.maidbooking.service.payment.processor.model.response.PaymentGatewayResponse;
+import com.maidbooking.model.request.PaymentGatewayRequest;
+import com.maidbooking.service.payment.processor.*;
 import org.junit.jupiter.api.Test;
+import org.mockito.MockedStatic;
 
 import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mockStatic;
 
 class PaymentProcessorFactoryTest {
 
@@ -38,20 +40,14 @@ class PaymentProcessorFactoryTest {
     }
 
     @Test
-    void everyPaymentGetsItsOwnGatewayReference() {
-        PaymentGatewayResponse first = upiProcessor.initiatePayment(new PaymentGatewayRequest(1L, BigDecimal.TEN));
-        PaymentGatewayResponse second = upiProcessor.initiatePayment(new PaymentGatewayRequest(2L, BigDecimal.TEN));
+    void processorPassesTheRequestToTheGateway() {
+        PaymentGatewayRequest request = new PaymentGatewayRequest(1L, BigDecimal.TEN);
 
-        assertThat(first.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
-        assertThat(first.getGatewayReference()).startsWith("UPI-");
-        assertThat(second.getGatewayReference()).isNotEqualTo(first.getGatewayReference());
-    }
+        try (MockedStatic<MockPaymentGateway> mockPaymentGateway = mockStatic(MockPaymentGateway.class)) {
 
-    @Test
-    void chargingTheSamePaymentTwiceReturnsTheSameCharge() {
-        PaymentGatewayResponse first = upiProcessor.initiatePayment(new PaymentGatewayRequest(1L, BigDecimal.TEN));
-        PaymentGatewayResponse retry = upiProcessor.initiatePayment(new PaymentGatewayRequest(1L, BigDecimal.TEN));
+            cardProcessor.initiatePayment(request);
 
-        assertThat(retry).isEqualTo(first);
+            mockPaymentGateway.verify(() -> MockPaymentGateway.initiatePayment(request));
+        }
     }
 }

@@ -1,7 +1,9 @@
 package com.maidbooking.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.exception.ConflictException;
+import com.maidbooking.mock.MockPaymentGateway;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Payment;
@@ -18,9 +20,11 @@ import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.service.booking.BookingHoldExpiryJob;
 import com.maidbooking.service.payment.PaymentReconciliationJob;
 import com.maidbooking.service.payment.PaymentService;
-import com.maidbooking.service.payment.processor.implementations.UpiPaymentProcessor;
-import com.maidbooking.service.payment.processor.model.request.PaymentGatewayRequest;
-import com.maidbooking.service.payment.processor.model.response.PaymentGatewayResponse;
+import com.maidbooking.service.payment.processor.UpiPaymentProcessor;
+import com.maidbooking.model.response.PaymentGatewayResponse;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.mockito.MockedStatic;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -47,6 +51,8 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.ArgumentMatchers.any;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -86,6 +92,19 @@ class PaymentFlowTest {
 
     @Autowired
     private UpiPaymentProcessor upiProcessor;
+
+    private MockedStatic<MockPaymentGateway> mockPaymentGateway;
+
+    @BeforeEach
+    void gatewayAlwaysCharges() {
+        mockPaymentGateway = mockStatic(MockPaymentGateway.class);
+        mockPaymentGateway.when(() -> MockPaymentGateway.initiatePayment(any())).thenAnswer(invocation -> new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-" + UUID.randomUUID()));
+    }
+
+    @AfterEach
+    void releaseGateway() {
+        mockPaymentGateway.close();
+    }
 
     @Test
     void paysScheduledPlanAndConfirmsIt() throws Exception {

@@ -1,8 +1,8 @@
 package com.maidbooking.service.payment.processor;
 
 import com.maidbooking.model.enums.PaymentMethod;
-import com.maidbooking.service.payment.processor.model.request.PaymentGatewayRequest;
-import com.maidbooking.service.payment.processor.model.response.PaymentGatewayResponse;
+import com.maidbooking.model.request.PaymentGatewayRequest;
+import com.maidbooking.model.response.PaymentGatewayResponse;
 
 public abstract class PaymentProcessor {
 

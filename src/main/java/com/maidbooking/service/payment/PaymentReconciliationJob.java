@@ -2,10 +2,10 @@ package com.maidbooking.service.payment;
 
 import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.enums.PaymentStatus;
+import com.maidbooking.model.request.PaymentGatewayRequest;
+import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.PaymentRepository;
-import com.maidbooking.service.payment.processor.implementations.PaymentProcessorFactory;
-import com.maidbooking.service.payment.processor.model.request.PaymentGatewayRequest;
-import com.maidbooking.service.payment.processor.model.response.PaymentGatewayResponse;
+import com.maidbooking.service.payment.processor.PaymentProcessorFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;

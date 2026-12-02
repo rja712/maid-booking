@@ -1,5 +1,6 @@
 package com.maidbooking.service.payment;
 
+import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.exception.ConflictException;
 import com.maidbooking.exception.NotFoundException;
 import com.maidbooking.lock.LockProvider;
@@ -19,9 +20,8 @@ import com.maidbooking.model.response.MakePaymentResponse;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.service.payment.processor.PaymentProcessor;
-import com.maidbooking.service.payment.processor.implementations.PaymentProcessorFactory;
-import com.maidbooking.service.payment.processor.model.request.PaymentGatewayRequest;
-import com.maidbooking.service.payment.processor.model.response.PaymentGatewayResponse;
+import com.maidbooking.service.payment.processor.PaymentProcessorFactory;
+import com.maidbooking.model.response.PaymentGatewayResponse;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

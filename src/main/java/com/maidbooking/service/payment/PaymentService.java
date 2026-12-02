@@ -10,13 +10,12 @@ import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.request.MakePaymentRequest;
+import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.response.MakePaymentResponse;
+import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.PaymentRepository;
-import com.maidbooking.service.payment.processor.PaymentProcessor;
-import com.maidbooking.service.payment.processor.implementations.PaymentProcessorFactory;
-import com.maidbooking.service.payment.processor.model.request.PaymentGatewayRequest;
-import com.maidbooking.service.payment.processor.model.response.PaymentGatewayResponse;
+import com.maidbooking.service.payment.processor.PaymentProcessorFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -86,16 +85,16 @@ public class PaymentService {
                     .orElseThrow(() -> new NotFoundException("payment " + paymentId + " not found"));
 
             boolean alreadyCompleted = payment.getStatus() != PaymentStatus.PENDING;
-            boolean outcomeUnknown = paymentGatewayResponse.getStatus() == PaymentStatus.PENDING;
+            boolean outcomeUnknown = paymentGatewayResponse.status() == PaymentStatus.PENDING;
             if (alreadyCompleted || outcomeUnknown) {
                 return payment;
             }
 
             BookingPlan bookingPlan = findBookingPlan(payment.getBookingPlanId());
 
-            if (paymentGatewayResponse.getStatus() == PaymentStatus.SUCCESS) {
+            if (paymentGatewayResponse.status() == PaymentStatus.SUCCESS) {
                 payment.setStatus(PaymentStatus.SUCCESS);
-                payment.setGatewayReference(paymentGatewayResponse.getGatewayReference());
+                payment.setGatewayReference(paymentGatewayResponse.gatewayReference());
                 bookingPlan.setStatus(BookingPlanStatus.CONFIRMED);
             } else {
                 payment.setStatus(PaymentStatus.FAILED);
