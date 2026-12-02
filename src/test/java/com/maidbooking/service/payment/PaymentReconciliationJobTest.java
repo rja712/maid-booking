@@ -2,6 +2,7 @@ package com.maidbooking.service.payment;
 
 import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.entity.Payment;
+import com.maidbooking.model.enums.PaymentDirection;
 import com.maidbooking.model.enums.PaymentMethod;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.repository.PaymentRepository;
@@ -22,6 +23,7 @@ import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -35,7 +37,10 @@ class PaymentReconciliationJobTest {
     private PaymentProcessorFactory processorFactory;
 
     @Mock
-    private PaymentService paymentService;
+    private InboundPaymentService inboundPaymentService;
+
+    @Mock
+    private RefundPaymentService refundPaymentService;
 
     @Mock
     private PaymentProcessor processor;
@@ -52,6 +57,7 @@ class PaymentReconciliationJobTest {
         stuckPayment.setAmount(BigDecimal.valueOf(500));
         stuckPayment.setMethod(PaymentMethod.UPI);
         stuckPayment.setStatus(PaymentStatus.PENDING);
+        stuckPayment.setDirection(PaymentDirection.INBOUND);
         when(paymentRepository.findByStatusAndCreatedAtBefore(eq(PaymentStatus.PENDING), any())).thenReturn(List.of(stuckPayment));
         when(processorFactory.processorFor(PaymentMethod.UPI)).thenReturn(processor);
     }
@@ -72,6 +78,18 @@ class PaymentReconciliationJobTest {
 
         reconciliationJob.reconcileStuckPayments();
 
-        verify(paymentService).completePayment(12L, stillPending);
+        verify(inboundPaymentService).completeInboundPayment(12L, stillPending);
+    }
+
+    @Test
+    void completesAStuckRefundAsARefund() {
+        PaymentGatewayResponse charged = new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-1");
+        stuckPayment.setDirection(PaymentDirection.OUTBOUND);
+        when(processor.initiatePayment(any())).thenReturn(charged);
+
+        reconciliationJob.reconcileStuckPayments();
+
+        verify(refundPaymentService).completeRefundPayment(12L, charged);
+        verify(inboundPaymentService, never()).completeInboundPayment(any(), any());
     }
 }

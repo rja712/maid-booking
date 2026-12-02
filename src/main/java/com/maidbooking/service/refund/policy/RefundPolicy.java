@@ -1,4 +1,4 @@
-package com.maidbooking.service.refund;
+package com.maidbooking.service.refund.policy;
 
 import com.maidbooking.model.entity.BookingVisit;
 

@@ -7,6 +7,7 @@ import com.maidbooking.service.pricing.PricingStrategyFactory;
 import com.maidbooking.service.pricing.PricingType;
 import com.maidbooking.service.pricing.StandardPricingStrategy;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
@@ -17,7 +18,7 @@ import static org.mockito.Mockito.mock;
 class BookingStrategyFactoryTest {
 
     private final MaidAvailabilityHelper calendarChecker = mock(MaidAvailabilityHelper.class);
-    private final PricingStrategyFactory pricingStrategyFactory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()), PricingType.STANDARD);
+    private final PricingStrategyFactory pricingStrategyFactory = standardPricingFactory();
     private final InstantBookingStrategy instantStrategy = new InstantBookingStrategy(calendarChecker, pricingStrategyFactory);
     private final ScheduledBookingStrategy scheduledStrategy = new ScheduledBookingStrategy(calendarChecker, pricingStrategyFactory);
     private final RecurringBookingStrategy recurringStrategy = new RecurringBookingStrategy(calendarChecker, pricingStrategyFactory);
@@ -38,5 +39,11 @@ class BookingStrategyFactoryTest {
         assertThatThrownBy(() -> factory.getStrategy(BookingType.RECURRING))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessage("booking type RECURRING is not supported");
+    }
+
+    private static PricingStrategyFactory standardPricingFactory() {
+        PricingStrategyFactory factory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()));
+        ReflectionTestUtils.setField(factory, "pricingType", PricingType.STANDARD);
+        return factory;
     }
 }

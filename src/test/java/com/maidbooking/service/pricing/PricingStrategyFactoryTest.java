@@ -1,6 +1,7 @@
 package com.maidbooking.service.pricing;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
@@ -14,15 +15,19 @@ class PricingStrategyFactoryTest {
 
     @Test
     void givesTheStrategyOfTheConfiguredType() {
-        PricingStrategyFactory factory = new PricingStrategyFactory(List.of(standardPricing, weekendPricing), PricingType.WEEKEND);
-
-        assertThat(factory.pricingStrategy()).isSameAs(weekendPricing);
+        assertThat(factoryOf(PricingType.WEEKEND, standardPricing, weekendPricing).pricingStrategy()).isSameAs(weekendPricing);
     }
 
     @Test
-    void failsAtStartupWhenNoStrategyMatchesTheConfiguredType() {
-        assertThatThrownBy(() -> new PricingStrategyFactory(List.of(standardPricing), PricingType.WEEKEND))
+    void failsWhenNoStrategyMatchesTheConfiguredType() {
+        assertThatThrownBy(() -> factoryOf(PricingType.WEEKEND, standardPricing).pricingStrategy())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("no pricing strategy found for type WEEKEND");
+    }
+
+    private PricingStrategyFactory factoryOf(PricingType pricingType, PricingStrategy... strategies) {
+        PricingStrategyFactory factory = new PricingStrategyFactory(List.of(strategies));
+        ReflectionTestUtils.setField(factory, "pricingType", pricingType);
+        return factory;
     }
 }

@@ -4,6 +4,8 @@ import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Refund;
 import com.maidbooking.repository.RefundRepository;
+import com.maidbooking.service.refund.policy.RefundPolicy;
+import com.maidbooking.service.refund.policy.RefundPolicyFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -13,7 +15,7 @@ import java.util.List;
 
 @Component
 @RequiredArgsConstructor
-public class RefundHelper {
+public class RefundCreationHelper {
 
     private final RefundRepository refundRepository;
     private final RefundPolicyFactory refundPolicyFactory;
@@ -24,7 +26,7 @@ public class RefundHelper {
 
         List<Refund> refunds = cancelledVisits.stream()
                 .map(visit -> new Refund(bookingPlan, visit, refundPolicy.refundFor(visit, cancelledAt)))
-                .filter(refund -> refund.getAmount().signum() > 0)
+                .filter(refund -> refund.getAmount().compareTo(BigDecimal.ZERO) > 0)
                 .toList();
 
         refundRepository.saveAll(refunds);

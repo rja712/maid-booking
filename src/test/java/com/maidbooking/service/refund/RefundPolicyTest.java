@@ -1,6 +1,7 @@
 package com.maidbooking.service.refund;
 
 import com.maidbooking.model.entity.BookingVisit;
+import com.maidbooking.service.refund.policy.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -8,8 +9,6 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
-
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -48,22 +47,19 @@ class RefundPolicyTest {
 
     @Test
     void factoryGivesThePolicyOfTheConfiguredType() {
-        RefundPolicyFactory factory = factoryOf(RefundPolicyType.TIME_BASED, fullRefundPolicy, timeBasedRefundPolicy);
-        factory.selectActivePolicy();
-
-        assertThat(factory.refundPolicy()).isSameAs(timeBasedRefundPolicy);
+        assertThat(factoryOf(RefundPolicyType.TIME_BASED, fullRefundPolicy, timeBasedRefundPolicy).refundPolicy()).isSameAs(timeBasedRefundPolicy);
     }
 
     @Test
-    void factoryFailsAtStartupWhenNoPolicyMatchesTheConfiguredType() {
-        assertThatThrownBy(() -> factoryOf(RefundPolicyType.TIME_BASED, fullRefundPolicy).selectActivePolicy())
+    void factoryFailsWhenNoPolicyMatchesTheConfiguredType() {
+        assertThatThrownBy(() -> factoryOf(RefundPolicyType.TIME_BASED, fullRefundPolicy).refundPolicy())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("no refund policy found for type TIME_BASED");
     }
 
     private RefundPolicyFactory factoryOf(RefundPolicyType type, RefundPolicy... policies) {
         RefundPolicyFactory factory = new RefundPolicyFactory(List.of(policies));
-        ReflectionTestUtils.setField(factory, "type", type);
+        ReflectionTestUtils.setField(factory, "refundPolicyType", type);
         return factory;
     }
 }

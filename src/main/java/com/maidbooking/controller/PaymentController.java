@@ -2,7 +2,7 @@ package com.maidbooking.controller;
 
 import com.maidbooking.model.request.MakePaymentRequest;
 import com.maidbooking.model.response.MakePaymentResponse;
-import com.maidbooking.service.payment.PaymentService;
+import com.maidbooking.service.payment.InboundPaymentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -14,13 +14,13 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/payments")
 public class PaymentController {
 
-    private final PaymentService paymentService;
+    private final InboundPaymentService inboundPaymentService;
 
     @PostMapping
     public ResponseEntity<MakePaymentResponse> pay(@RequestHeader("Idempotency-Key") String idempotencyKey,
                                                    @Valid @RequestBody MakePaymentRequest request) {
 
-        MakePaymentResponse response = paymentService.pay(idempotencyKey, request);
+        MakePaymentResponse response = inboundPaymentService.pay(idempotencyKey, request);
 
         HttpStatus httpStatus = switch (response.status()) {
             case SUCCESS -> HttpStatus.CREATED;

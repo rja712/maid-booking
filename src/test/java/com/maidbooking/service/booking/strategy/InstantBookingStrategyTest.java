@@ -36,7 +36,7 @@ class InstantBookingStrategyTest {
     @Mock
     private MaidAvailabilityHelper calendarChecker;
 
-    private final PricingStrategyFactory pricingStrategyFactory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()), PricingType.STANDARD);
+    private final PricingStrategyFactory pricingStrategyFactory = standardPricingFactory();
 
     private InstantBookingStrategy strategy;
 
@@ -93,5 +93,11 @@ class InstantBookingStrategyTest {
         maid.setId(1L);
         maid.setPricePerHour(BigDecimal.valueOf(250));
         return maid;
+    }
+
+    private static PricingStrategyFactory standardPricingFactory() {
+        PricingStrategyFactory factory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()));
+        ReflectionTestUtils.setField(factory, "pricingType", PricingType.STANDARD);
+        return factory;
     }
 }

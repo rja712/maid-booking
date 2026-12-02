@@ -1,0 +1,162 @@
+package com.maidbooking.service.payment;
+
+import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.BookingVisit;
+import com.maidbooking.model.entity.Payment;
+import com.maidbooking.model.entity.Refund;
+import com.maidbooking.model.enums.PaymentDirection;
+import com.maidbooking.model.enums.PaymentMethod;
+import com.maidbooking.model.enums.PaymentStatus;
+import com.maidbooking.model.enums.RefundStatus;
+import com.maidbooking.model.response.PaymentGatewayResponse;
+import com.maidbooking.repository.PaymentRepository;
+import com.maidbooking.repository.RefundRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class RefundPaymentServiceTest {
+
+    private static final Long PLAN_ID = 3L;
+    private static final PaymentGatewayResponse CHARGED = new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-1");
+    private static final PaymentGatewayResponse DECLINED = new PaymentGatewayResponse(PaymentStatus.FAILED, null);
+
+    @Mock
+    private PaymentRepository paymentRepository;
+
+    @Mock
+    private RefundRepository refundRepository;
+
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
+    @InjectMocks
+    private RefundPaymentService refundPaymentService;
+
+    private final Refund refund = pendingRefund();
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
+        lenient().when(refundRepository.findById(70L)).thenReturn(Optional.of(refund));
+        lenient().when(refundRepository.findByPaymentId(50L)).thenReturn(Optional.of(refund));
+        lenient().when(paymentRepository.save(any())).thenAnswer(invocation -> {
+            Payment payment = invocation.getArgument(0);
+            payment.setId(50L);
+            return payment;
+        });
+    }
+
+    @Test
+    void createsTheRefundPaymentAsOutboundWithTheOriginalMethod() {
+        when(paymentRepository.findByBookingPlanIdAndDirectionAndStatus(PLAN_ID, PaymentDirection.INBOUND, PaymentStatus.SUCCESS)).thenReturn(Optional.of(inboundPayment()));
+
+        Payment refundPayment = refundPaymentService.createRefundPayment(70L);
+
+        assertThat(refundPayment.getDirection()).isEqualTo(PaymentDirection.OUTBOUND);
+        assertThat(refundPayment.getMethod()).isEqualTo(PaymentMethod.CARD);
+        assertThat(refundPayment.getAmount()).isEqualByComparingTo("250");
+        assertThat(refundPayment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(refund.getPaymentId()).isEqualTo(50L);
+        assertThat(refund.getStatus()).isEqualTo(RefundStatus.PAYMENT_IN_PROGRESS);
+    }
+
+    @Test
+    void cannotPayARefundThatIsNotPending() {
+        refund.setStatus(RefundStatus.PAYMENT_IN_PROGRESS);
+
+        assertThatThrownBy(() -> refundPaymentService.createRefundPayment(70L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("refund 70 is PAYMENT_IN_PROGRESS, only PENDING refunds can be paid");
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void cannotCreateARefundPaymentWithoutASuccessfulPayment() {
+        when(paymentRepository.findByBookingPlanIdAndDirectionAndStatus(PLAN_ID, PaymentDirection.INBOUND, PaymentStatus.SUCCESS)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> refundPaymentService.createRefundPayment(70L))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("booking plan 3 has no successful payment to refund");
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void successfulRefundMarksTheRefundRefunded() {
+        Payment refundPayment = pendingRefundPayment();
+        refund.setStatus(RefundStatus.PAYMENT_IN_PROGRESS);
+        when(paymentRepository.findWithLockById(50L)).thenReturn(Optional.of(refundPayment));
+
+        Payment result = refundPaymentService.completeRefundPayment(50L, CHARGED);
+
+        assertThat(result.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
+        assertThat(result.getGatewayReference()).isEqualTo("MOCK-1");
+        assertThat(refund.getStatus()).isEqualTo(RefundStatus.REFUNDED);
+    }
+
+    @Test
+    void declinedRefundGoesBackToPendingSoTheJobRetriesIt() {
+        Payment refundPayment = pendingRefundPayment();
+        refund.setStatus(RefundStatus.PAYMENT_IN_PROGRESS);
+        when(paymentRepository.findWithLockById(50L)).thenReturn(Optional.of(refundPayment));
+
+        Payment result = refundPaymentService.completeRefundPayment(50L, DECLINED);
+
+        assertThat(result.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        assertThat(refund.getStatus()).isEqualTo(RefundStatus.PENDING);
+    }
+
+    @Test
+    void unknownOutcomeLeavesTheRefundInProgress() {
+        Payment refundPayment = pendingRefundPayment();
+        refund.setStatus(RefundStatus.PAYMENT_IN_PROGRESS);
+        when(paymentRepository.findWithLockById(50L)).thenReturn(Optional.of(refundPayment));
+
+        Payment result = refundPaymentService.completeRefundPayment(50L, PaymentGatewayResponse.unknown());
+
+        assertThat(result.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(refund.getStatus()).isEqualTo(RefundStatus.PAYMENT_IN_PROGRESS);
+    }
+
+    private Refund pendingRefund() {
+        BookingPlan bookingPlan = new BookingPlan();
+        bookingPlan.setId(PLAN_ID);
+        BookingVisit bookingVisit = new BookingVisit();
+        bookingVisit.setId(11L);
+        Refund pendingRefund = new Refund(bookingPlan, bookingVisit, BigDecimal.valueOf(250));
+        pendingRefund.setId(70L);
+        return pendingRefund;
+    }
+
+    private Payment inboundPayment() {
+        Payment payment = new Payment();
+        payment.setBookingPlanId(PLAN_ID);
+        payment.setMethod(PaymentMethod.CARD);
+        payment.setDirection(PaymentDirection.INBOUND);
+        payment.setStatus(PaymentStatus.SUCCESS);
+        return payment;
+    }
+
+    private Payment pendingRefundPayment() {
+        Payment refundPayment = new Payment(inboundPayment(), BigDecimal.valueOf(250));
+        refundPayment.setId(50L);
+        return refundPayment;
+    }
+}

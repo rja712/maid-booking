@@ -1,5 +1,6 @@
 package com.maidbooking.model.entity;
 
+import com.maidbooking.model.enums.RefundStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -26,12 +27,16 @@ public class Refund {
 
     private BigDecimal amount;
 
+    @Enumerated(EnumType.STRING)
+    private RefundStatus status;
+
     private LocalDateTime createdAt;
 
     public Refund(BookingPlan bookingPlan, BookingVisit bookingVisit, BigDecimal amount) {
         this.bookingPlanId = bookingPlan.getId();
         this.bookingVisitId = bookingVisit.getId();
         this.amount = amount;
+        this.status = RefundStatus.PENDING;
         this.createdAt = LocalDateTime.now();
     }
 }

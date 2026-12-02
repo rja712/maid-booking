@@ -1,6 +1,7 @@
 package com.maidbooking.service.payment;
 
 import com.maidbooking.model.entity.Payment;
+import com.maidbooking.model.enums.PaymentDirection;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.response.PaymentGatewayResponse;
@@ -23,7 +24,8 @@ public class PaymentReconciliationJob {
 
     private final PaymentRepository paymentRepository;
     private final PaymentProcessorFactory processorFactory;
-    private final PaymentService paymentService;
+    private final InboundPaymentService inboundPaymentService;
+    private final RefundPaymentService refundPaymentService;
 
     @Value("${booking.payment.stuck-after}")
     private Duration stuckAfter;
@@ -38,7 +40,13 @@ public class PaymentReconciliationJob {
             try {
                 PaymentGatewayRequest gatewayRequest = new PaymentGatewayRequest(payment.getId(), payment.getAmount());
                 PaymentGatewayResponse paymentGatewayResponse = processorFactory.processorFor(payment.getMethod()).initiatePayment(gatewayRequest);
-                paymentService.completePayment(payment.getId(), paymentGatewayResponse);
+
+                boolean isRefund = payment.getDirection() == PaymentDirection.OUTBOUND;
+                if (isRefund) {
+                    refundPaymentService.completeRefundPayment(payment.getId(), paymentGatewayResponse);
+                } else {
+                    inboundPaymentService.completeInboundPayment(payment.getId(), paymentGatewayResponse);
+                }
             } catch (RuntimeException exception) {
                 log.warn("could not reconcile payment {}, will retry on next run", payment.getId(), exception);
             }

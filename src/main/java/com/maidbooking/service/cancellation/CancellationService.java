@@ -12,7 +12,7 @@ import com.maidbooking.model.enums.CancellationScope;
 import com.maidbooking.model.request.CancelBookingRequest;
 import com.maidbooking.model.response.CancelBookingResponse;
 import com.maidbooking.repository.BookingPlanRepository;
-import com.maidbooking.service.refund.RefundHelper;
+import com.maidbooking.service.refund.RefundCreationHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,7 +26,7 @@ import java.util.List;
 public class CancellationService {
 
     private final BookingPlanRepository bookingPlanRepository;
-    private final RefundHelper refundHelper;
+    private final RefundCreationHelper refundCreationHelper;
     private final LockProviderFactory lockProviderFactory;
     private final TransactionTemplate transactionTemplate;
 
@@ -73,7 +73,7 @@ public class CancellationService {
         futureVisits.forEach(visit -> visit.setStatus(BookingVisitStatus.CANCELLED));
         bookingPlan.setStatus(BookingPlanStatus.TERMINATED);
 
-        BigDecimal refundAmount = refundHelper.createRefunds(bookingPlan, futureVisits, now);
+        BigDecimal refundAmount = refundCreationHelper.createRefunds(bookingPlan, futureVisits, now);
 
         return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), futureVisits.stream().map(BookingVisit::getId).toList(), refundAmount);
     }

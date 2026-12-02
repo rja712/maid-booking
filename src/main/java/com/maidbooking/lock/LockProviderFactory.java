@@ -1,23 +1,24 @@
 package com.maidbooking.lock;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class LockProviderFactory {
 
-    private final LockProvider activeProvider;
+    private final List<LockProvider> providers;
 
-    public LockProviderFactory(List<LockProvider> providers, @Value("${booking.lock.type}") LockType type) {
-        this.activeProvider = providers.stream()
-                .filter(provider -> provider.getLockType() == type)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("no lock provider found for type " + type));
-    }
+    @Value("${booking.lock.type}")
+    private LockType lockType;
 
     public LockProvider lockProvider() {
-        return activeProvider;
+        return providers.stream()
+                .filter(provider -> provider.getLockType() == lockType)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("no lock provider found for type " + lockType));
     }
 }

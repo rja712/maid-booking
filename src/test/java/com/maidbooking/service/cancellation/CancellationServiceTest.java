@@ -12,7 +12,7 @@ import com.maidbooking.model.enums.CancellationScope;
 import com.maidbooking.model.request.CancelBookingRequest;
 import com.maidbooking.model.response.CancelBookingResponse;
 import com.maidbooking.repository.BookingPlanRepository;
-import com.maidbooking.service.refund.RefundHelper;
+import com.maidbooking.service.refund.RefundCreationHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -48,7 +48,7 @@ class CancellationServiceTest {
     private BookingPlanRepository bookingPlanRepository;
 
     @Mock
-    private RefundHelper refundHelper;
+    private RefundCreationHelper refundCreationHelper;
 
     @Mock
     private LockProviderFactory lockProviderFactory;
@@ -70,7 +70,7 @@ class CancellationServiceTest {
     void setUp() {
         lenient().when(lockProviderFactory.lockProvider()).thenReturn(lockProvider);
         lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
-        lenient().when(refundHelper.createRefunds(any(), any(), any())).thenReturn(BigDecimal.valueOf(500));
+        lenient().when(refundCreationHelper.createRefunds(any(), any(), any())).thenReturn(BigDecimal.valueOf(500));
     }
 
     @Test
@@ -123,7 +123,7 @@ class CancellationServiceTest {
 
         CancelBookingResponse response = cancellationService.cancel(wholePlan());
 
-        verify(refundHelper).createRefunds(eq(bookingPlan), eq(List.of(nextWeekVisit, twoWeeksVisit)), any());
+        verify(refundCreationHelper).createRefunds(eq(bookingPlan), eq(List.of(nextWeekVisit, twoWeeksVisit)), any());
         assertThat(response.refundAmount()).isEqualByComparingTo("500");
         assertThat(response.bookingPlanId()).isEqualTo(PLAN_ID);
     }
@@ -134,9 +134,9 @@ class CancellationServiceTest {
 
         cancellationService.cancel(wholePlan());
 
-        InOrder order = inOrder(lockProvider, refundHelper);
+        InOrder order = inOrder(lockProvider, refundCreationHelper);
         order.verify(lockProvider).lock(LOCK_KEY);
-        order.verify(refundHelper).createRefunds(any(), any(), any());
+        order.verify(refundCreationHelper).createRefunds(any(), any(), any());
         order.verify(lockProvider).unlock(LOCK_KEY);
     }
 
@@ -170,7 +170,7 @@ class CancellationServiceTest {
 
         assertThat(response.cancelledVisitIds()).isEmpty();
         assertThat(response.refundAmount()).isEqualByComparingTo("0");
-        verifyNoInteractions(refundHelper);
+        verifyNoInteractions(refundCreationHelper);
     }
 
     @Test
@@ -181,7 +181,7 @@ class CancellationServiceTest {
 
         assertThat(response.cancelledVisitIds()).isEmpty();
         assertThat(pastVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
-        verifyNoInteractions(refundHelper);
+        verifyNoInteractions(refundCreationHelper);
     }
 
     @Test

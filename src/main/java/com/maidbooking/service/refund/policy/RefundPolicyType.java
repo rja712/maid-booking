@@ -1,4 +1,4 @@
-package com.maidbooking.service.refund;
+package com.maidbooking.service.refund.policy;
 
 public enum RefundPolicyType {
     FULL,

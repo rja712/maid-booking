@@ -51,7 +51,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class PaymentServiceTest {
+class InboundPaymentServiceTest {
 
     private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
     private static final String IDEMPOTENCY_KEY = "key-1";
@@ -83,7 +83,7 @@ class PaymentServiceTest {
     private LockProvider lockProvider;
 
     @InjectMocks
-    private PaymentService paymentService;
+    private InboundPaymentService inboundPaymentService;
 
     private final MakePaymentRequest request = new MakePaymentRequest(3L, PaymentMethod.UPI);
     private final MakePaymentResponse response = new MakePaymentResponse(12L, BigDecimal.valueOf(500), PaymentStatus.SUCCESS);
@@ -101,7 +101,7 @@ class PaymentServiceTest {
         BookingPlan bookingPlan = planWithVisitsCosting(200, 300);
         givenNewPaymentFor(bookingPlan, CHARGED);
 
-        paymentService.pay(IDEMPOTENCY_KEY, request);
+        inboundPaymentService.pay(IDEMPOTENCY_KEY, request);
 
         InOrder order = inOrder(lockProvider, paymentRepository, processor);
         order.verify(lockProvider).lock("maid:1");
@@ -115,7 +115,7 @@ class PaymentServiceTest {
         BookingPlan bookingPlan = planWithVisitsCosting(200, 300);
         givenNewPaymentFor(bookingPlan, PaymentGatewayResponse.unknown());
 
-        paymentService.pay(IDEMPOTENCY_KEY, request);
+        inboundPaymentService.pay(IDEMPOTENCY_KEY, request);
 
         assertThat(savedPayment.getBookingPlanId()).isEqualTo(3L);
         assertThat(savedPayment.getAmount()).isEqualByComparingTo("500");
@@ -128,7 +128,7 @@ class PaymentServiceTest {
         BookingPlan bookingPlan = planWithVisitsCosting(200, 300);
         givenNewPaymentFor(bookingPlan, CHARGED);
 
-        MakePaymentResponse result = paymentService.pay(IDEMPOTENCY_KEY, request);
+        MakePaymentResponse result = inboundPaymentService.pay(IDEMPOTENCY_KEY, request);
 
         assertThat(result).isSameAs(response);
         assertThat(savedPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
@@ -141,7 +141,7 @@ class PaymentServiceTest {
         BookingPlan bookingPlan = planWithVisitsCosting(200);
         givenNewPaymentFor(bookingPlan, DECLINED);
 
-        paymentService.pay(IDEMPOTENCY_KEY, request);
+        inboundPaymentService.pay(IDEMPOTENCY_KEY, request);
 
         assertThat(savedPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
         assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.HELD);
@@ -152,45 +152,22 @@ class PaymentServiceTest {
         BookingPlan bookingPlan = planWithVisitsCosting(200);
         givenNewPaymentFor(bookingPlan, PaymentGatewayResponse.unknown());
 
-        paymentService.pay(IDEMPOTENCY_KEY, request);
+        inboundPaymentService.pay(IDEMPOTENCY_KEY, request);
 
         assertThat(savedPayment.getStatus()).isEqualTo(PaymentStatus.PENDING);
         assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.PAYMENT_IN_PROGRESS);
     }
 
     @Test
-    void completePaymentIgnoresPaymentThatIsAlreadyCompleted() {
+    void completeInboundPaymentIgnoresPaymentThatIsAlreadyCompleted() {
         BookingPlan bookingPlan = planWithVisitsCosting(200);
         Payment payment = new Payment(bookingPlan, PaymentMethod.UPI, IDEMPOTENCY_KEY);
         payment.setStatus(PaymentStatus.SUCCESS);
         when(paymentRepository.findWithLockById(12L)).thenReturn(Optional.of(payment));
 
-        Payment result = paymentService.completePayment(12L, DECLINED);
+        Payment result = inboundPaymentService.completeInboundPayment(12L, DECLINED);
 
         assertThat(result.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
-        verifyNoInteractions(bookingPlanRepository);
-    }
-
-    @Test
-    void completingARefundUpdatesOnlyThePayment() {
-        Payment refundPayment = refundOf(planWithVisitsCosting(200));
-        when(paymentRepository.findWithLockById(60L)).thenReturn(Optional.of(refundPayment));
-
-        Payment result = paymentService.completePayment(60L, CHARGED);
-
-        assertThat(result.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
-        assertThat(result.getGatewayReference()).isEqualTo("UPI-1");
-        verifyNoInteractions(bookingPlanRepository);
-    }
-
-    @Test
-    void failedRefundLeavesThePlanAlone() {
-        Payment refundPayment = refundOf(planWithVisitsCosting(200));
-        when(paymentRepository.findWithLockById(60L)).thenReturn(Optional.of(refundPayment));
-
-        Payment result = paymentService.completePayment(60L, DECLINED);
-
-        assertThat(result.getStatus()).isEqualTo(PaymentStatus.FAILED);
         verifyNoInteractions(bookingPlanRepository);
     }
 
@@ -200,7 +177,7 @@ class PaymentServiceTest {
         when(paymentRepository.findByIdempotencyKey(IDEMPOTENCY_KEY)).thenReturn(Optional.of(earlierPayment));
         when(paymentMapper.toMakePaymentResponse(earlierPayment)).thenReturn(response);
 
-        MakePaymentResponse result = paymentService.pay(IDEMPOTENCY_KEY, request);
+        MakePaymentResponse result = inboundPaymentService.pay(IDEMPOTENCY_KEY, request);
 
         assertThat(result).isSameAs(response);
         verifyNoInteractions(processorFactory, lockProvider);
@@ -213,7 +190,7 @@ class PaymentServiceTest {
         bookingPlan.setStatus(BookingPlanStatus.CONFIRMED);
         givenNoEarlierPaymentFor(bookingPlan);
 
-        assertThatThrownBy(() -> paymentService.pay(IDEMPOTENCY_KEY, request))
+        assertThatThrownBy(() -> inboundPaymentService.pay(IDEMPOTENCY_KEY, request))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("booking plan 3 is CONFIRMED, only HELD plans can be paid");
         verifyNoInteractions(processor);
@@ -225,7 +202,7 @@ class PaymentServiceTest {
         bookingPlan.setStatus(BookingPlanStatus.PAYMENT_IN_PROGRESS);
         givenNoEarlierPaymentFor(bookingPlan);
 
-        assertThatThrownBy(() -> paymentService.pay(IDEMPOTENCY_KEY, request))
+        assertThatThrownBy(() -> inboundPaymentService.pay(IDEMPOTENCY_KEY, request))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("booking plan 3 is PAYMENT_IN_PROGRESS, only HELD plans can be paid");
         verifyNoInteractions(processor);
@@ -237,7 +214,7 @@ class PaymentServiceTest {
         bookingPlan.setHoldExpiresAt(LocalDateTime.now().minusMinutes(1));
         givenNoEarlierPaymentFor(bookingPlan);
 
-        assertThatThrownBy(() -> paymentService.pay(IDEMPOTENCY_KEY, request))
+        assertThatThrownBy(() -> inboundPaymentService.pay(IDEMPOTENCY_KEY, request))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("booking plan 3 hold expired at " + bookingPlan.getHoldExpiresAt() + ", please book again");
         verifyNoInteractions(processor);
@@ -250,7 +227,7 @@ class PaymentServiceTest {
         bookingPlan.setStatus(BookingPlanStatus.CONFIRMED);
         givenNoEarlierPaymentFor(bookingPlan);
 
-        assertThatThrownBy(() -> paymentService.pay(IDEMPOTENCY_KEY, request)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> inboundPaymentService.pay(IDEMPOTENCY_KEY, request)).isInstanceOf(ConflictException.class);
         verify(lockProvider).unlock("maid:1");
     }
 
@@ -259,7 +236,7 @@ class PaymentServiceTest {
         when(paymentRepository.findByIdempotencyKey(IDEMPOTENCY_KEY)).thenReturn(Optional.empty());
         when(bookingPlanRepository.findById(3L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> paymentService.pay(IDEMPOTENCY_KEY, request))
+        assertThatThrownBy(() -> inboundPaymentService.pay(IDEMPOTENCY_KEY, request))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("booking plan 3 not found");
         verifyNoInteractions(lockProvider, transactionTemplate);
@@ -281,12 +258,6 @@ class PaymentServiceTest {
         });
         when(paymentRepository.findWithLockById(12L)).thenAnswer(invocation -> Optional.of(savedPayment));
         when(paymentMapper.toMakePaymentResponse(any())).thenReturn(response);
-    }
-
-    private Payment refundOf(BookingPlan bookingPlan) {
-        Payment refundPayment = new Payment(new Payment(bookingPlan, PaymentMethod.UPI, IDEMPOTENCY_KEY), BigDecimal.valueOf(100));
-        refundPayment.setId(60L);
-        return refundPayment;
     }
 
     private BookingPlan planWithVisitsCosting(int... amounts) {

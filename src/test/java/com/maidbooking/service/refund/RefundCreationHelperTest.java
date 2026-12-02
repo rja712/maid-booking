@@ -3,7 +3,10 @@ package com.maidbooking.service.refund;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Refund;
+import com.maidbooking.model.enums.RefundStatus;
 import com.maidbooking.repository.RefundRepository;
+import com.maidbooking.service.refund.policy.RefundPolicy;
+import com.maidbooking.service.refund.policy.RefundPolicyFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,7 +25,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class RefundHelperTest {
+class RefundCreationHelperTest {
 
     private static final Long PLAN_ID = 3L;
     private static final LocalDateTime NOW = LocalDateTime.of(2027, 1, 1, 9, 0);
@@ -37,7 +40,7 @@ class RefundHelperTest {
     private RefundPolicy refundPolicy;
 
     @InjectMocks
-    private RefundHelper refundHelper;
+    private RefundCreationHelper refundCreationHelper;
 
     private final BookingPlan bookingPlan = new BookingPlan();
     private final BookingVisit mondayVisit = visit(11L);
@@ -53,12 +56,12 @@ class RefundHelperTest {
     void savesOneUnpaidRefundPerVisitAndReturnsTheTotal() {
         when(refundPolicy.refundFor(any(), any())).thenReturn(BigDecimal.valueOf(250));
 
-        BigDecimal totalRefundAmount = refundHelper.createRefunds(bookingPlan, List.of(mondayVisit, tuesdayVisit), NOW);
+        BigDecimal totalRefundAmount = refundCreationHelper.createRefunds(bookingPlan, List.of(mondayVisit, tuesdayVisit), NOW);
 
         assertThat(totalRefundAmount).isEqualByComparingTo("500");
         assertThat(savedRefunds()).extracting(Refund::getBookingVisitId).containsExactly(11L, 12L);
         assertThat(savedRefunds()).extracting(Refund::getBookingPlanId).containsOnly(PLAN_ID);
-        assertThat(savedRefunds()).extracting(Refund::getPaymentId).containsOnlyNulls();
+        assertThat(savedRefunds()).extracting(Refund::getStatus).containsOnly(RefundStatus.PENDING);
     }
 
     @Test
@@ -66,7 +69,7 @@ class RefundHelperTest {
         when(refundPolicy.refundFor(mondayVisit, NOW)).thenReturn(BigDecimal.ZERO);
         when(refundPolicy.refundFor(tuesdayVisit, NOW)).thenReturn(BigDecimal.valueOf(125));
 
-        BigDecimal totalRefundAmount = refundHelper.createRefunds(bookingPlan, List.of(mondayVisit, tuesdayVisit), NOW);
+        BigDecimal totalRefundAmount = refundCreationHelper.createRefunds(bookingPlan, List.of(mondayVisit, tuesdayVisit), NOW);
 
         assertThat(totalRefundAmount).isEqualByComparingTo("125");
         assertThat(savedRefunds()).extracting(Refund::getBookingVisitId).containsExactly(12L);
@@ -76,7 +79,7 @@ class RefundHelperTest {
     void nothingToRefundSavesNoRefund() {
         when(refundPolicy.refundFor(any(), any())).thenReturn(BigDecimal.ZERO);
 
-        BigDecimal totalRefundAmount = refundHelper.createRefunds(bookingPlan, List.of(mondayVisit), NOW);
+        BigDecimal totalRefundAmount = refundCreationHelper.createRefunds(bookingPlan, List.of(mondayVisit), NOW);
 
         assertThat(totalRefundAmount).isEqualByComparingTo("0");
         assertThat(savedRefunds()).isEmpty();

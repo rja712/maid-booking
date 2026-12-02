@@ -1,23 +1,24 @@
 package com.maidbooking.service.pricing;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
 
 @Component
+@RequiredArgsConstructor
 public class PricingStrategyFactory {
 
-    private final PricingStrategy activeStrategy;
+    private final List<PricingStrategy> strategies;
 
-    public PricingStrategyFactory(List<PricingStrategy> strategies, @Value("${booking.pricing.type}") PricingType type) {
-        this.activeStrategy = strategies.stream()
-                .filter(strategy -> strategy.getPricingType() == type)
-                .findFirst()
-                .orElseThrow(() -> new IllegalStateException("no pricing strategy found for type " + type));
-    }
+    @Value("${booking.pricing.type}")
+    private PricingType pricingType;
 
     public PricingStrategy pricingStrategy() {
-        return activeStrategy;
+        return strategies.stream()
+                .filter(strategy -> strategy.getPricingType() == pricingType)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException("no pricing strategy found for type " + pricingType));
     }
 }

@@ -8,7 +8,6 @@ import com.maidbooking.mapper.PaymentMapper;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.enums.BookingPlanStatus;
-import com.maidbooking.model.enums.PaymentDirection;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.request.MakePaymentRequest;
 import com.maidbooking.model.request.PaymentGatewayRequest;
@@ -26,7 +25,7 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
-public class PaymentService {
+public class InboundPaymentService {
 
     private final PaymentRepository paymentRepository;
     private final BookingPlanRepository bookingPlanRepository;
@@ -42,15 +41,15 @@ public class PaymentService {
             return paymentMapper.toMakePaymentResponse(earlierPayment.get());
         }
 
-        Payment payment = createPendingPayment(idempotencyKey, request);
+        Payment payment = createPendingInboundPayment(idempotencyKey, request);
         PaymentGatewayRequest gatewayRequest = new PaymentGatewayRequest(payment.getId(), payment.getAmount());
         PaymentGatewayResponse paymentGatewayResponse = processorFactory.processorFor(request.method()).initiatePayment(gatewayRequest);
-        Payment completedPayment = completePayment(payment.getId(), paymentGatewayResponse);
+        Payment completedPayment = completeInboundPayment(payment.getId(), paymentGatewayResponse);
 
         return paymentMapper.toMakePaymentResponse(completedPayment);
     }
 
-    private Payment createPendingPayment(String idempotencyKey, MakePaymentRequest request) {
+    private Payment createPendingInboundPayment(String idempotencyKey, MakePaymentRequest request) {
 
         String lockKey = "maid:" + findBookingPlan(request.bookingPlanId()).getMaidId();
         LockProvider lockProvider = lockProviderFactory.lockProvider();
@@ -79,10 +78,11 @@ public class PaymentService {
         }
     }
 
-    public Payment completePayment(Long paymentId, PaymentGatewayResponse paymentGatewayResponse) {
+    public Payment completeInboundPayment(Long paymentId, PaymentGatewayResponse paymentGatewayResponse) {
         return transactionTemplate.execute(status -> {
 
-            Payment payment = paymentRepository.findWithLockById(paymentId)
+            Payment payment = paymentRepository
+                    .findWithLockById(paymentId)
                     .orElseThrow(() -> new NotFoundException("payment " + paymentId + " not found"));
 
             boolean alreadyCompleted = payment.getStatus() != PaymentStatus.PENDING;

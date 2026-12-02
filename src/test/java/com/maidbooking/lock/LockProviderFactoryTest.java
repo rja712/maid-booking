@@ -1,6 +1,7 @@
 package com.maidbooking.lock;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.List;
 
@@ -13,15 +14,19 @@ class LockProviderFactoryTest {
 
     @Test
     void givesTheProviderOfTheConfiguredType() {
-        LockProviderFactory factory = new LockProviderFactory(List.of(localLockProvider), LockType.LOCAL);
-
-        assertThat(factory.lockProvider()).isSameAs(localLockProvider);
+        assertThat(factoryOf(LockType.LOCAL).lockProvider()).isSameAs(localLockProvider);
     }
 
     @Test
-    void failsAtStartupWhenNoProviderMatchesTheConfiguredType() {
-        assertThatThrownBy(() -> new LockProviderFactory(List.of(localLockProvider), LockType.REDIS))
+    void failsWhenNoProviderMatchesTheConfiguredType() {
+        assertThatThrownBy(() -> factoryOf(LockType.REDIS).lockProvider())
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessage("no lock provider found for type REDIS");
+    }
+
+    private LockProviderFactory factoryOf(LockType lockType) {
+        LockProviderFactory factory = new LockProviderFactory(List.of(localLockProvider));
+        ReflectionTestUtils.setField(factory, "lockType", lockType);
+        return factory;
     }
 }

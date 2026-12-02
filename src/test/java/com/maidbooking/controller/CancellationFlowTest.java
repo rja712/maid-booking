@@ -6,6 +6,7 @@ import com.maidbooking.mock.MockPaymentGateway;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.entity.Refund;
+import com.maidbooking.model.enums.RefundStatus;
 import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.CancellationScope;
@@ -136,7 +137,7 @@ class CancellationFlowTest {
         cancel(new CancelBookingRequest(CancellationScope.WHOLE_PLAN, bookingPlanId)).andExpect(status().isOk());
 
         assertThat(refundsOf(bookingPlanId)).hasSize(5);
-        assertThat(refundsOf(bookingPlanId)).extracting(Refund::getPaymentId).containsOnlyNulls();
+        assertThat(refundsOf(bookingPlanId)).extracting(Refund::getStatus).containsOnly(RefundStatus.PENDING);
         assertThat(refundsOf(bookingPlanId)).extracting(Refund::getBookingVisitId).doesNotHaveDuplicates();
 
         refundProcessingJob.processPendingRefunds();
@@ -147,6 +148,7 @@ class CancellationFlowTest {
             assertThat(refundPayment.getAmount()).isEqualByComparingTo("250");
             assertThat(refundPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
         }
+        assertThat(refundsOf(bookingPlanId)).extracting(Refund::getStatus).containsOnly(RefundStatus.REFUNDED);
     }
 
     @Test
