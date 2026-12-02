@@ -2,7 +2,7 @@
 
 Backend for a maid booking app. You can add maids, search them, book them, pay and cancel.
 
-Java 17, Spring Boot 3.5, Maven, H2 database, Flyway.
+Java 17, Spring Boot 3.5, Maven, H2 database, Flyway, springdoc (Swagger).
 
 ## How to run
 
@@ -13,6 +13,11 @@ mvn spring-boot:run
 ```
 
 App starts on `http://localhost:8080`.
+
+API docs (Swagger):
+
+- `http://localhost:8080/swagger-ui.html` - see every API and try it from the browser.
+- `http://localhost:8080/v3/api-docs` - the same thing as an OpenAPI JSON file. Postman can import it.
 
 To run the tests:
 
@@ -230,5 +235,5 @@ All in `application.yml`.
 - A unique DB constraint as a safety net for overlapping visits (needs Postgres).
 - Retry limit and alert for a payment or refund that keeps failing. Today it retries forever.
 - API to see refund status for a plan.
-- Swagger / OpenAPI docs.
+- Better Swagger docs: a short line on each API, sample bodies and error codes. Right now it shows only what it reads from the code.
 - Turn off the Flyway clean on start before any real use.
