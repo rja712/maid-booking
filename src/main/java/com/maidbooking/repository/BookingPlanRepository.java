@@ -7,8 +7,11 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDateTime;
+import java.util.Optional;
 
 public interface BookingPlanRepository extends JpaRepository<BookingPlan, Long> {
+
+    Optional<BookingPlan> findByVisitsId(Long bookingVisitId);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
@@ -26,6 +29,7 @@ public interface BookingPlanRepository extends JpaRepository<BookingPlan, Long> 
             WHERE plan.maidId = :maidId
               AND visit.status = com.maidbooking.model.enums.BookingVisitStatus.BOOKED
               AND (plan.status = com.maidbooking.model.enums.BookingPlanStatus.CONFIRMED
+                   OR plan.status = com.maidbooking.model.enums.BookingPlanStatus.TERMINATED
                    OR plan.status = com.maidbooking.model.enums.BookingPlanStatus.PAYMENT_IN_PROGRESS
                    OR (plan.status = com.maidbooking.model.enums.BookingPlanStatus.HELD AND plan.holdExpiresAt > :now))
               AND visit.startTime < :endTime

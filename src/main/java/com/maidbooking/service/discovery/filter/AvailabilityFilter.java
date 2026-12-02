@@ -34,7 +34,7 @@ public class AvailabilityFilter implements MaidFilter {
             Join<BookingPlan, BookingVisit> visit = plan.join("visits");
 
             Predicate isVisitBooked = builder.equal(visit.get("status"), BookingVisitStatus.BOOKED);
-            Predicate isPlanPaidOrBeingPaid = plan.get("status").in(BookingPlanStatus.CONFIRMED, BookingPlanStatus.PAYMENT_IN_PROGRESS);
+            Predicate isPlanPaidOrBeingPaid = plan.get("status").in(BookingPlanStatus.CONFIRMED, BookingPlanStatus.TERMINATED, BookingPlanStatus.PAYMENT_IN_PROGRESS);
             Predicate isPlanPendingWithLiveHold = builder.and(
                     builder.equal(plan.get("status"), BookingPlanStatus.HELD),
                     builder.greaterThan(plan.get("holdExpiresAt"), LocalDateTime.now()));

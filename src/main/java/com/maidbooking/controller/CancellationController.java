@@ -1,15 +1,21 @@
 package com.maidbooking.controller;
 
 import com.maidbooking.model.request.CancelBookingRequest;
-import com.maidbooking.model.response.CancellationResponse;
+import com.maidbooking.model.response.CancelBookingResponse;
+import com.maidbooking.service.cancellation.CancellationService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/booking-plans/{bookingPlanId}/cancellations")
+@RequiredArgsConstructor
+@RequestMapping("/api/cancellations")
 public class CancellationController {
 
+    private final CancellationService cancellationService;
+
     @PostMapping
-    public CancellationResponse cancelBooking(@PathVariable Long bookingPlanId, @RequestBody CancelBookingRequest request) {
-        throw new UnsupportedOperationException("TODO");
+    public CancelBookingResponse cancelBooking(@Valid @RequestBody CancelBookingRequest request) {
+        return cancellationService.cancel(request);
     }
 }

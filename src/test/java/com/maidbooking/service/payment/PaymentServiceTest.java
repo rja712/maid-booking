@@ -172,6 +172,29 @@ class PaymentServiceTest {
     }
 
     @Test
+    void completingARefundUpdatesOnlyThePayment() {
+        Payment refundPayment = refundOf(planWithVisitsCosting(200));
+        when(paymentRepository.findWithLockById(60L)).thenReturn(Optional.of(refundPayment));
+
+        Payment result = paymentService.completePayment(60L, CHARGED);
+
+        assertThat(result.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
+        assertThat(result.getGatewayReference()).isEqualTo("UPI-1");
+        verifyNoInteractions(bookingPlanRepository);
+    }
+
+    @Test
+    void failedRefundLeavesThePlanAlone() {
+        Payment refundPayment = refundOf(planWithVisitsCosting(200));
+        when(paymentRepository.findWithLockById(60L)).thenReturn(Optional.of(refundPayment));
+
+        Payment result = paymentService.completePayment(60L, DECLINED);
+
+        assertThat(result.getStatus()).isEqualTo(PaymentStatus.FAILED);
+        verifyNoInteractions(bookingPlanRepository);
+    }
+
+    @Test
     void returnsTheEarlierPaymentWhenTheSameKeyComesBack() {
         Payment earlierPayment = new Payment(planWithVisitsCosting(200, 300), PaymentMethod.UPI, IDEMPOTENCY_KEY);
         when(paymentRepository.findByIdempotencyKey(IDEMPOTENCY_KEY)).thenReturn(Optional.of(earlierPayment));
@@ -258,6 +281,12 @@ class PaymentServiceTest {
         });
         when(paymentRepository.findWithLockById(12L)).thenAnswer(invocation -> Optional.of(savedPayment));
         when(paymentMapper.toMakePaymentResponse(any())).thenReturn(response);
+    }
+
+    private Payment refundOf(BookingPlan bookingPlan) {
+        Payment refundPayment = new Payment(new Payment(bookingPlan, PaymentMethod.UPI, IDEMPOTENCY_KEY), BigDecimal.valueOf(100));
+        refundPayment.setId(60L);
+        return refundPayment;
     }
 
     private BookingPlan planWithVisitsCosting(int... amounts) {

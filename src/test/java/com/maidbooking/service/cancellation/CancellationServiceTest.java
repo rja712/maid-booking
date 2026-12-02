@@ -1,0 +1,244 @@
+package com.maidbooking.service.cancellation;
+
+import com.maidbooking.exception.ConflictException;
+import com.maidbooking.exception.NotFoundException;
+import com.maidbooking.lock.LockProvider;
+import com.maidbooking.lock.LockProviderFactory;
+import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.BookingVisit;
+import com.maidbooking.model.enums.BookingPlanStatus;
+import com.maidbooking.model.enums.BookingVisitStatus;
+import com.maidbooking.model.enums.CancellationScope;
+import com.maidbooking.model.request.CancelBookingRequest;
+import com.maidbooking.model.response.CancelBookingResponse;
+import com.maidbooking.repository.BookingPlanRepository;
+import com.maidbooking.service.refund.RefundHelper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CancellationServiceTest {
+
+    private static final Long PLAN_ID = 3L;
+    private static final String LOCK_KEY = "maid:1";
+
+    @Mock
+    private BookingPlanRepository bookingPlanRepository;
+
+    @Mock
+    private RefundHelper refundHelper;
+
+    @Mock
+    private LockProviderFactory lockProviderFactory;
+
+    @Mock
+    private LockProvider lockProvider;
+
+    @Mock
+    private TransactionTemplate transactionTemplate;
+
+    @InjectMocks
+    private CancellationService cancellationService;
+
+    private final BookingVisit pastVisit = visit(10L, LocalDateTime.now().minusDays(1));
+    private final BookingVisit nextWeekVisit = visit(11L, LocalDateTime.now().plusWeeks(1));
+    private final BookingVisit twoWeeksVisit = visit(12L, LocalDateTime.now().plusWeeks(2));
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(lockProviderFactory.lockProvider()).thenReturn(lockProvider);
+        lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
+        lenient().when(refundHelper.createRefunds(any(), any(), any())).thenReturn(BigDecimal.valueOf(500));
+    }
+
+    @Test
+    void singleVisitCancelsOnlyThatVisitAndTerminatesThePlan() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
+
+        CancelBookingResponse response = cancellationService.cancel(singleVisit(11L));
+
+        assertThat(nextWeekVisit.getStatus()).isEqualTo(BookingVisitStatus.CANCELLED);
+        assertThat(twoWeeksVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
+        assertThat(response.cancelledVisitIds()).containsExactly(11L);
+    }
+
+    @Test
+    void wholePlanCancelsEveryUpcomingVisitAndTerminatesThePlan() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
+
+        CancelBookingResponse response = cancellationService.cancel(wholePlan());
+
+        assertThat(response.cancelledVisitIds()).containsExactly(11L, 12L);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
+        assertThat(response.bookingPlanStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
+    }
+
+    @Test
+    void wholePlanLeavesVisitsThatAlreadyHappened() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, pastVisit, nextWeekVisit);
+
+        CancelBookingResponse response = cancellationService.cancel(wholePlan());
+
+        assertThat(response.cancelledVisitIds()).containsExactly(11L);
+        assertThat(pastVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
+    }
+
+    @Test
+    void cancellingTheLastUpcomingVisitTerminatesThePlan() {
+        twoWeeksVisit.setStatus(BookingVisitStatus.CANCELLED);
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
+
+        cancellationService.cancel(singleVisit(11L));
+
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
+    }
+
+    @Test
+    void refundsTheCancelledVisitsThroughTheHelper() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, pastVisit, nextWeekVisit, twoWeeksVisit);
+
+        CancelBookingResponse response = cancellationService.cancel(wholePlan());
+
+        verify(refundHelper).createRefunds(eq(bookingPlan), eq(List.of(nextWeekVisit, twoWeeksVisit)), any());
+        assertThat(response.refundAmount()).isEqualByComparingTo("500");
+        assertThat(response.bookingPlanId()).isEqualTo(PLAN_ID);
+    }
+
+    @Test
+    void locksTheMaidAroundTheCancellation() {
+        givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit);
+
+        cancellationService.cancel(wholePlan());
+
+        InOrder order = inOrder(lockProvider, refundHelper);
+        order.verify(lockProvider).lock(LOCK_KEY);
+        order.verify(refundHelper).createRefunds(any(), any(), any());
+        order.verify(lockProvider).unlock(LOCK_KEY);
+    }
+
+    @Test
+    void rejectsPlanThatIsNotConfirmed() {
+        givenPlan(BookingPlanStatus.HELD, nextWeekVisit);
+
+        assertThatThrownBy(() -> cancellationService.cancel(wholePlan()))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("booking plan 3 is HELD, only CONFIRMED or TERMINATED plans can be cancelled");
+        verify(lockProvider).unlock(LOCK_KEY);
+        assertThat(nextWeekVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
+    }
+
+    @Test
+    void rejectsUnknownVisitWithoutLocking() {
+        when(bookingPlanRepository.findByVisitsId(99L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cancellationService.cancel(singleVisit(99L)))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("booking visit 99 not found");
+        verifyNoInteractions(lockProvider);
+    }
+
+    @Test
+    void cancellingAnAlreadyCancelledVisitCancelsNothing() {
+        nextWeekVisit.setStatus(BookingVisitStatus.CANCELLED);
+        givenPlan(BookingPlanStatus.TERMINATED, nextWeekVisit, twoWeeksVisit);
+
+        CancelBookingResponse response = cancellationService.cancel(singleVisit(11L));
+
+        assertThat(response.cancelledVisitIds()).isEmpty();
+        assertThat(response.refundAmount()).isEqualByComparingTo("0");
+        verifyNoInteractions(refundHelper);
+    }
+
+    @Test
+    void cancellingAVisitThatHasStartedCancelsNothing() {
+        givenPlan(BookingPlanStatus.CONFIRMED, pastVisit, nextWeekVisit);
+
+        CancelBookingResponse response = cancellationService.cancel(singleVisit(10L));
+
+        assertThat(response.cancelledVisitIds()).isEmpty();
+        assertThat(pastVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
+        verifyNoInteractions(refundHelper);
+    }
+
+    @Test
+    void wholePlanWithNoUpcomingVisitsCancelsNothing() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, pastVisit);
+
+        CancelBookingResponse response = cancellationService.cancel(wholePlan());
+
+        assertThat(response.cancelledVisitIds()).isEmpty();
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
+    }
+
+    @Test
+    void anotherVisitOfATerminatedPlanCanStillBeCancelled() {
+        nextWeekVisit.setStatus(BookingVisitStatus.CANCELLED);
+        givenPlan(BookingPlanStatus.TERMINATED, nextWeekVisit, twoWeeksVisit);
+
+        CancelBookingResponse response = cancellationService.cancel(singleVisit(12L));
+
+        assertThat(response.cancelledVisitIds()).containsExactly(12L);
+        assertThat(twoWeeksVisit.getStatus()).isEqualTo(BookingVisitStatus.CANCELLED);
+    }
+
+    @Test
+    void failsWhenPlanDoesNotExistWithoutLocking() {
+        when(bookingPlanRepository.findById(PLAN_ID)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> cancellationService.cancel(wholePlan()))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("booking plan 3 not found");
+        verifyNoInteractions(lockProvider);
+    }
+
+    private BookingPlan givenPlan(BookingPlanStatus status, BookingVisit... visits) {
+        BookingPlan bookingPlan = new BookingPlan();
+        bookingPlan.setId(PLAN_ID);
+        bookingPlan.setMaidId(1L);
+        bookingPlan.setStatus(status);
+        bookingPlan.setVisits(List.of(visits));
+        lenient().when(bookingPlanRepository.findById(PLAN_ID)).thenReturn(Optional.of(bookingPlan));
+        for (BookingVisit visit : visits) {
+            lenient().when(bookingPlanRepository.findByVisitsId(visit.getId())).thenReturn(Optional.of(bookingPlan));
+        }
+        return bookingPlan;
+    }
+
+    private static BookingVisit visit(Long id, LocalDateTime startTime) {
+        BookingVisit visit = new BookingVisit(startTime, 60, BigDecimal.valueOf(250));
+        visit.setId(id);
+        return visit;
+    }
+
+    private static CancelBookingRequest singleVisit(Long bookingVisitId) {
+        return new CancelBookingRequest(CancellationScope.SINGLE_VISIT, bookingVisitId);
+    }
+
+    private static CancelBookingRequest wholePlan() {
+        return new CancelBookingRequest(CancellationScope.WHOLE_PLAN, PLAN_ID);
+    }
+}
