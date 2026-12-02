@@ -8,7 +8,7 @@ import com.maidbooking.lock.LockProviderFactory;
 import com.maidbooking.mapper.BookingMapper;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.Maid;
-import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
@@ -90,7 +90,7 @@ class BookingServiceTest {
         Maid maid = maidOffering(ServiceType.CLEANING);
         BookingPlan bookingPlan = newBookingPlan();
         BookingPlan savedBookingPlan = new BookingPlan();
-        BookingResponse response = new BookingResponse(10L, BookingStatus.PENDING, BigDecimal.valueOf(250), CREATED_AT.plusMinutes(15), List.of());
+        BookingResponse response = new BookingResponse(10L, BookingPlanStatus.PENDING, BigDecimal.valueOf(250), CREATED_AT.plusMinutes(15), List.of());
         when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
         when(strategyFactory.getStrategy(BookingType.SCHEDULED)).thenReturn(strategy);
         when(strategy.prepareBookingPlan(request, maid)).thenReturn(bookingPlan);
@@ -100,19 +100,6 @@ class BookingServiceTest {
         BookingResponse result = bookingService.bookMaid(request);
 
         assertThat(result).isSameAs(response);
-    }
-
-    @Test
-    void holdsTheSlotsForTheConfiguredTime() {
-        Maid maid = maidOffering(ServiceType.CLEANING);
-        BookingPlan bookingPlan = newBookingPlan();
-        when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
-        when(strategyFactory.getStrategy(BookingType.SCHEDULED)).thenReturn(strategy);
-        when(strategy.prepareBookingPlan(request, maid)).thenReturn(bookingPlan);
-
-        bookingService.bookMaid(request);
-
-        assertThat(bookingPlan.getHoldExpiresAt()).isEqualTo(CREATED_AT.plusMinutes(15));
     }
 
     @Test

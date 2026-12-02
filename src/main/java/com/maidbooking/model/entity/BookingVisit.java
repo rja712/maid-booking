@@ -1,6 +1,6 @@
 package com.maidbooking.model.entity;
 
-import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingVisitStatus;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -29,7 +29,7 @@ public class BookingVisit {
     private BigDecimal amount;
 
     @Enumerated(EnumType.STRING)
-    private BookingStatus status;
+    private BookingVisitStatus status;
 
     private Long paymentId;
 
@@ -37,6 +37,6 @@ public class BookingVisit {
         this.startTime = startTime;
         this.endTime = startTime.plusMinutes(durationInMinutes);
         this.amount = amount;
-        this.status = BookingStatus.PENDING_PAYMENT;
+        this.status = BookingVisitStatus.PENDING;
     }
 }

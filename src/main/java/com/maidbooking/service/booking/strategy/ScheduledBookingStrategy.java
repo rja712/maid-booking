@@ -5,7 +5,7 @@ import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.booking.MaidAvailabilityHelper;
 import com.maidbooking.service.pricing.PricingStrategyFactory;
 import com.maidbooking.util.CronUtil;
 import lombok.RequiredArgsConstructor;
@@ -20,7 +20,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class ScheduledBookingStrategy extends BookingStrategy {
 
-    private final MaidCalendarChecker calendarChecker;
+    private final MaidAvailabilityHelper maidAvailabilityHelper;
     private final PricingStrategyFactory pricingStrategyFactory;
 
     @Override
@@ -39,7 +39,7 @@ public class ScheduledBookingStrategy extends BookingStrategy {
 
         BookingVisit visit = new BookingVisit(startTime, request.durationInMinutes(), amount);
 
-        calendarChecker.ensureSlotIsFree(maid, visit.getStartTime(), visit.getEndTime());
+        maidAvailabilityHelper.isAvailable(maid, visit.getStartTime(), visit.getEndTime());
 
         LocalDate date = startTime.toLocalDate();
         return newBookingPlan(request, CronUtil.oneTime(startTime), date, date, List.of(visit));

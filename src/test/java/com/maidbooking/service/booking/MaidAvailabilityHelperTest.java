@@ -25,7 +25,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class MaidCalendarCheckerTest {
+class MaidAvailabilityHelperTest {
 
     private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
     private static final LocalDateTime MONDAY_12_PM = MONDAY_10_AM.plusHours(2);
@@ -34,7 +34,7 @@ class MaidCalendarCheckerTest {
     private BookingPlanRepository bookingPlanRepository;
 
     @InjectMocks
-    private MaidCalendarChecker calendarChecker;
+    private MaidAvailabilityHelper calendarChecker;
 
     private Maid maid;
 
@@ -47,18 +47,18 @@ class MaidCalendarCheckerTest {
 
     @Test
     void passesWhenSlotIsInsideWorkingHoursAndFree() {
-        when(bookingPlanRepository.countVisitsByMaidIdOverlappingTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(0L);
+        when(bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(0L);
 
-        assertThatCode(() -> calendarChecker.ensureSlotIsFree(maid, MONDAY_10_AM, MONDAY_12_PM)).doesNotThrowAnyException();
+        assertThatCode(() -> calendarChecker.isAvailable(maid, MONDAY_10_AM, MONDAY_12_PM)).doesNotThrowAnyException();
     }
 
     @Test
     void passesWhenSlotExactlyMatchesWorkingHours() {
         LocalDateTime shiftStart = MONDAY_10_AM.withHour(9);
         LocalDateTime shiftEnd = MONDAY_10_AM.withHour(17);
-        when(bookingPlanRepository.countVisitsByMaidIdOverlappingTimeRange(anyLong(), any(), any(), any())).thenReturn(0L);
+        when(bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(anyLong(), any(), any(), any())).thenReturn(0L);
 
-        assertThatCode(() -> calendarChecker.ensureSlotIsFree(maid, shiftStart, shiftEnd)).doesNotThrowAnyException();
+        assertThatCode(() -> calendarChecker.isAvailable(maid, shiftStart, shiftEnd)).doesNotThrowAnyException();
     }
 
     @Test
@@ -87,15 +87,15 @@ class MaidCalendarCheckerTest {
 
     @Test
     void rejectsSlotWhenMaidIsAlreadyBooked() {
-        when(bookingPlanRepository.countVisitsByMaidIdOverlappingTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(1L);
+        when(bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(1L);
 
-        assertThatThrownBy(() -> calendarChecker.ensureSlotIsFree(maid, MONDAY_10_AM, MONDAY_12_PM))
+        assertThatThrownBy(() -> calendarChecker.isAvailable(maid, MONDAY_10_AM, MONDAY_12_PM))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("maid 1 is already booked between " + MONDAY_10_AM + " and " + MONDAY_12_PM);
     }
 
     private void assertDoesNotWork(LocalDateTime startTime, LocalDateTime endTime) {
-        assertThatThrownBy(() -> calendarChecker.ensureSlotIsFree(maid, startTime, endTime))
+        assertThatThrownBy(() -> calendarChecker.isAvailable(maid, startTime, endTime))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("maid 1 does not work from " + startTime + " to " + endTime);
         verifyNoInteractions(bookingPlanRepository);

@@ -1,6 +1,7 @@
 package com.maidbooking.model.entity;
 
-import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingPlanStatus;
+import com.maidbooking.model.enums.BookingVisitStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
@@ -36,7 +37,7 @@ public class BookingPlan {
     private BookingType bookingType;
 
     @Enumerated(EnumType.STRING)
-    private BookingStatus status;
+    private BookingPlanStatus status;
 
     private String cronExpression;
 
@@ -57,7 +58,7 @@ public class BookingPlan {
         this.maidId = request.maidId();
         this.serviceType = request.serviceType();
         this.bookingType = request.bookingType();
-        this.status = BookingStatus.PENDING;
+        this.status = BookingPlanStatus.PENDING;
         this.cronExpression = cronExpression;
         this.startDate = startDate;
         this.endDate = endDate;
@@ -77,9 +78,9 @@ public class BookingPlan {
     }
 
     public void markPaid(Long paymentId) {
-        this.status = BookingStatus.CONFIRMED;
+        this.status = BookingPlanStatus.CONFIRMED;
         for (BookingVisit visit : visits) {
-            visit.setStatus(BookingStatus.CONFIRMED);
+            visit.setStatus(BookingVisitStatus.CONFIRMED);
             visit.setPaymentId(paymentId);
         }
     }

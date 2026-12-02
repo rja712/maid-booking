@@ -7,7 +7,7 @@ import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.booking.MaidAvailabilityHelper;
 import com.maidbooking.service.pricing.PricingStrategyFactory;
 import com.maidbooking.service.pricing.PricingType;
 import com.maidbooking.service.pricing.StandardPricingStrategy;
@@ -16,8 +16,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -33,7 +35,7 @@ class ScheduledBookingStrategyTest {
     private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
 
     @Mock
-    private MaidCalendarChecker calendarChecker;
+    private MaidAvailabilityHelper calendarChecker;
 
     private final PricingStrategyFactory pricingStrategyFactory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()), PricingType.STANDARD);
 
@@ -44,11 +46,19 @@ class ScheduledBookingStrategyTest {
     @BeforeEach
     void setUp() {
         strategy = new ScheduledBookingStrategy(calendarChecker, pricingStrategyFactory);
+        ReflectionTestUtils.setField(strategy, "holdTtl", Duration.ofMinutes(15));
     }
 
     @Test
     void typeIsScheduled() {
         assertThat(strategy.type()).isEqualTo(BookingType.SCHEDULED);
+    }
+
+    @Test
+    void holdsThePlanForTheConfiguredTime() {
+        BookingPlan bookingPlan = strategy.prepareBookingPlan(request, maid());
+
+        assertThat(bookingPlan.getHoldExpiresAt()).isEqualTo(bookingPlan.getCreatedAt().plusMinutes(15));
     }
 
     @Test
@@ -77,12 +87,12 @@ class ScheduledBookingStrategyTest {
 
         strategy.prepareBookingPlan(request, maid);
 
-        verify(calendarChecker).ensureSlotIsFree(maid, MONDAY_10_AM, MONDAY_10_AM.plusHours(2));
+        verify(calendarChecker).isAvailable(maid, MONDAY_10_AM, MONDAY_10_AM.plusHours(2));
     }
 
     @Test
     void failsWhenMaidIsNotFree() {
-        doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureSlotIsFree(any(), any(), any());
+        doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).isAvailable(any(), any(), any());
 
         assertThatThrownBy(() -> strategy.prepareBookingPlan(request, maid()))
                 .isInstanceOf(ConflictException.class)

@@ -3,8 +3,9 @@ package com.maidbooking.repository;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
-import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.BookingType;
+import com.maidbooking.model.enums.BookingVisitStatus;
 import com.maidbooking.model.enums.Gender;
 import com.maidbooking.model.enums.ServiceType;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,56 +44,56 @@ class BookingPlanRepositoryTest {
 
     @Test
     void findsVisitThatOverlapsTheSlot() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CONFIRMED);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.CONFIRMED);
 
         assertThat(overlapExists(maid, MONDAY_10_AM.plusHours(1), MONDAY_12_PM.plusHours(1))).isTrue();
     }
 
     @Test
     void findsVisitWaitingForPayment() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.PENDING);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.PENDING);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isTrue();
     }
 
     @Test
     void ignoresVisitWaitingForPaymentWhenHoldHasExpired() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.PENDING, EXPIRED_HOLD);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.PENDING, EXPIRED_HOLD);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
     }
 
     @Test
     void ignoresVisitWaitingForPaymentWhenHoldExpiresExactlyNow() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.PENDING, NOW);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.PENDING, NOW);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
     }
 
     @Test
     void findsConfirmedVisitEvenWhenHoldHasExpired() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CONFIRMED, EXPIRED_HOLD);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.CONFIRMED, EXPIRED_HOLD);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isTrue();
     }
 
     @Test
     void ignoresVisitThatEndsWhenTheSlotStarts() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CONFIRMED);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.CONFIRMED);
 
         assertThat(overlapExists(maid, MONDAY_12_PM, MONDAY_12_PM.plusHours(1))).isFalse();
     }
 
     @Test
     void ignoresVisitThatStartsWhenTheSlotEnds() {
-        saveVisit(maid, MONDAY_12_PM, MONDAY_12_PM.plusHours(1), BookingStatus.CONFIRMED);
+        saveVisit(maid, MONDAY_12_PM, MONDAY_12_PM.plusHours(1), BookingVisitStatus.CONFIRMED);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
     }
 
     @Test
     void ignoresCancelledVisit() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CANCELLED);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.CANCELLED);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
     }
@@ -100,20 +101,80 @@ class BookingPlanRepositoryTest {
     @Test
     void ignoresVisitOfAnotherMaid() {
         Maid otherMaid = maidRepository.save(newMaid("900000000002"));
-        saveVisit(otherMaid, MONDAY_10_AM, MONDAY_12_PM, BookingStatus.CONFIRMED);
+        saveVisit(otherMaid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.CONFIRMED);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
+    }
+
+    @Test
+    void expiresPendingPlanAndItsVisitsWhenHoldHasPassed() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.PENDING, EXPIRED_HOLD);
+
+        expireOverdueHolds();
+
+        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.EXPIRED);
+        assertThat(planOfTestMaid().getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingVisitStatus.EXPIRED);
+    }
+
+    @Test
+    void expiresPendingPlanWhenHoldEndsExactlyNow() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.PENDING, NOW);
+
+        expireOverdueHolds();
+
+        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.EXPIRED);
+    }
+
+    @Test
+    void keepsPendingPlanWhoseHoldIsStillLive() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.PENDING, LIVE_HOLD);
+
+        expireOverdueHolds();
+
+        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.PENDING);
+        assertThat(planOfTestMaid().getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingVisitStatus.PENDING);
+    }
+
+    @Test
+    void keepsConfirmedPlanEvenWhenItsHoldTimeHasPassed() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.CONFIRMED, EXPIRED_HOLD);
+
+        expireOverdueHolds();
+
+        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
+        assertThat(planOfTestMaid().getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingVisitStatus.CONFIRMED);
+    }
+
+    @Test
+    void expiredPlanNoLongerBlocksTheSlot() {
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingVisitStatus.PENDING, EXPIRED_HOLD);
+
+        expireOverdueHolds();
+
+        assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
+    }
+
+    private void expireOverdueHolds() {
+        bookingPlanRepository.expireOverdueHolds(NOW);
+        bookingPlanRepository.expireVisitsOfExpiredPlans();
+    }
+
+    private BookingPlan planOfTestMaid() {
+        return bookingPlanRepository.findAll().stream()
+                .filter(plan -> plan.getMaidId().equals(maid.getId()))
+                .findFirst()
+                .orElseThrow();
     }
 
     private boolean overlapExists(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
         return bookingPlanRepository.countVisitsByMaidIdOverlappingTimeRange(maid.getId(), startTime, endTime, NOW) > 0;
     }
 
-    private void saveVisit(Maid maid, LocalDateTime startTime, LocalDateTime endTime, BookingStatus status) {
+    private void saveVisit(Maid maid, LocalDateTime startTime, LocalDateTime endTime, BookingVisitStatus status) {
         saveVisit(maid, startTime, endTime, status, LIVE_HOLD);
     }
 
-    private void saveVisit(Maid maid, LocalDateTime startTime, LocalDateTime endTime, BookingStatus status, LocalDateTime holdExpiresAt) {
+    private void saveVisit(Maid maid, LocalDateTime startTime, LocalDateTime endTime, BookingVisitStatus status, LocalDateTime holdExpiresAt) {
         BookingVisit visit = new BookingVisit();
         visit.setStartTime(startTime);
         visit.setEndTime(endTime);
@@ -125,7 +186,7 @@ class BookingPlanRepositoryTest {
         bookingPlan.setMaidId(maid.getId());
         bookingPlan.setServiceType(ServiceType.CLEANING);
         bookingPlan.setBookingType(BookingType.SCHEDULED);
-        bookingPlan.setStatus(status);
+        bookingPlan.setStatus(BookingPlanStatus.valueOf(status.name()));
         bookingPlan.setCronExpression("0 0 10 4 1 *");
         bookingPlan.setStartDate(startTime.toLocalDate());
         bookingPlan.setEndDate(startTime.toLocalDate());

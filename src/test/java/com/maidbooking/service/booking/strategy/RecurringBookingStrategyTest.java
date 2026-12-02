@@ -8,7 +8,7 @@ import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.booking.MaidAvailabilityHelper;
 import com.maidbooking.service.pricing.PricingStrategyFactory;
 import com.maidbooking.service.pricing.PricingType;
 import com.maidbooking.service.pricing.StandardPricingStrategy;
@@ -21,6 +21,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -42,7 +43,7 @@ class RecurringBookingStrategyTest {
     private static final String WEEKDAYS_AT_10_AM = "0 0 10 * * MON-FRI";
 
     @Mock
-    private MaidCalendarChecker calendarChecker;
+    private MaidAvailabilityHelper calendarChecker;
 
     private final PricingStrategyFactory pricingStrategyFactory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()), PricingType.STANDARD);
 
@@ -51,6 +52,7 @@ class RecurringBookingStrategyTest {
     @BeforeEach
     void setUp() {
         strategy = new RecurringBookingStrategy(calendarChecker, pricingStrategyFactory);
+        ReflectionTestUtils.setField(strategy, "holdTtl", Duration.ofMinutes(15));
         ReflectionTestUtils.setField(strategy, "maxVisits", 100);
     }
 
@@ -102,7 +104,7 @@ class RecurringBookingStrategyTest {
 
         strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid);
 
-        verify(calendarChecker, times(5)).ensureSlotIsFree(eq(maid), any(), any());
+        verify(calendarChecker, times(5)).isAvailable(eq(maid), any(), any());
     }
 
     @Test
@@ -123,7 +125,7 @@ class RecurringBookingStrategyTest {
     @Test
     void failsWhenAnyVisitIsNotFree() {
         LocalDateTime wednesday10Am = MONDAY_10_AM.plusDays(2);
-        lenient().doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureSlotIsFree(any(), eq(wednesday10Am), any());
+        lenient().doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).isAvailable(any(), eq(wednesday10Am), any());
 
         assertThatThrownBy(() -> strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid()))
                 .isInstanceOf(ConflictException.class)

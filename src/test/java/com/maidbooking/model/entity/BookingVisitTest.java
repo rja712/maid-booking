@@ -1,6 +1,6 @@
 package com.maidbooking.model.entity;
 
-import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingVisitStatus;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -31,7 +31,7 @@ class BookingVisitTest {
     void newVisitWaitsForPaymentAndHasNoPayment() {
         BookingVisit visit = new BookingVisit(MONDAY_10_AM, 60, BigDecimal.valueOf(200));
 
-        assertThat(visit.getStatus()).isEqualTo(BookingStatus.PENDING_PAYMENT);
+        assertThat(visit.getStatus()).isEqualTo(BookingVisitStatus.PENDING);
         assertThat(visit.getPaymentId()).isNull();
     }
 }

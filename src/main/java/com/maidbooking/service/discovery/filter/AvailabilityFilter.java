@@ -3,7 +3,7 @@ package com.maidbooking.service.discovery.filter;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
-import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingVisitStatus;
 import com.maidbooking.model.request.SearchMaidsRequest;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
@@ -32,9 +32,9 @@ public class AvailabilityFilter implements MaidFilter {
             Root<BookingPlan> bookingPlan = bookedMaidIds.from(BookingPlan.class);
             Join<BookingPlan, BookingVisit> visit = bookingPlan.join("visits");
 
-            Predicate isConfirmed = builder.equal(visit.get("status"), BookingStatus.CONFIRMED);
+            Predicate isConfirmed = builder.equal(visit.get("status"), BookingVisitStatus.CONFIRMED);
             Predicate isHeldForPayment = builder.and(
-                    builder.equal(visit.get("status"), BookingStatus.PENDING),
+                    builder.equal(visit.get("status"), BookingVisitStatus.PENDING),
                     builder.greaterThan(bookingPlan.get("holdExpiresAt"), LocalDateTime.now()));
             Predicate isMaidBusy = builder.or(isConfirmed, isHeldForPayment);
             Predicate isMaidSlotOverlapping = builder.and(

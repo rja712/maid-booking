@@ -2,7 +2,7 @@ package com.maidbooking.service.booking.strategy;
 
 import com.maidbooking.exception.InvalidRequestException;
 import com.maidbooking.model.enums.BookingType;
-import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.booking.MaidAvailabilityHelper;
 import com.maidbooking.service.pricing.PricingStrategyFactory;
 import com.maidbooking.service.pricing.PricingType;
 import com.maidbooking.service.pricing.StandardPricingStrategy;
@@ -16,7 +16,7 @@ import static org.mockito.Mockito.mock;
 
 class BookingStrategyFactoryTest {
 
-    private final MaidCalendarChecker calendarChecker = mock(MaidCalendarChecker.class);
+    private final MaidAvailabilityHelper calendarChecker = mock(MaidAvailabilityHelper.class);
     private final PricingStrategyFactory pricingStrategyFactory = new PricingStrategyFactory(List.of(new StandardPricingStrategy()), PricingType.STANDARD);
     private final InstantBookingStrategy instantStrategy = new InstantBookingStrategy(calendarChecker, pricingStrategyFactory);
     private final ScheduledBookingStrategy scheduledStrategy = new ScheduledBookingStrategy(calendarChecker, pricingStrategyFactory);

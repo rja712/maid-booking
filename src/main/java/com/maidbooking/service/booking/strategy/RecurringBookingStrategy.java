@@ -6,7 +6,7 @@ import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.service.booking.MaidCalendarChecker;
+import com.maidbooking.service.booking.MaidAvailabilityHelper;
 import com.maidbooking.service.pricing.PricingStrategy;
 import com.maidbooking.service.pricing.PricingStrategyFactory;
 import com.maidbooking.util.CronUtil;
@@ -24,7 +24,7 @@ import java.util.stream.IntStream;
 @RequiredArgsConstructor
 public class RecurringBookingStrategy extends BookingStrategy {
 
-    private final MaidCalendarChecker calendarChecker;
+    private final MaidAvailabilityHelper maidAvailabilityHelper;
     private final PricingStrategyFactory pricingStrategyFactory;
 
     @Value("${booking.recurring.max-visits}")
@@ -63,7 +63,7 @@ public class RecurringBookingStrategy extends BookingStrategy {
         }
 
         for (BookingVisit visit : visits) {
-            calendarChecker.ensureSlotIsFree(maid, visit.getStartTime(), visit.getEndTime());
+            maidAvailabilityHelper.isAvailable(maid, visit.getStartTime(), visit.getEndTime());
         }
 
         return newBookingPlan(request, request.cronExpression(), request.startTime().toLocalDate(), request.endDate(), visits);

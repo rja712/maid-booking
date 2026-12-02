@@ -1,7 +1,8 @@
 package com.maidbooking.model.entity;
 
-import com.maidbooking.model.enums.BookingStatus;
+import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.BookingType;
+import com.maidbooking.model.enums.BookingVisitStatus;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
 import org.junit.jupiter.api.Test;
@@ -31,7 +32,7 @@ class BookingPlanTest {
         assertThat(bookingPlan.getMaidId()).isEqualTo(7L);
         assertThat(bookingPlan.getServiceType()).isEqualTo(ServiceType.COOKING);
         assertThat(bookingPlan.getBookingType()).isEqualTo(BookingType.RECURRING);
-        assertThat(bookingPlan.getStatus()).isEqualTo(BookingStatus.PENDING);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.PENDING);
         assertThat(bookingPlan.getCronExpression()).isEqualTo("0 0 10 * * *");
         assertThat(bookingPlan.getStartDate()).isEqualTo(MONDAY);
         assertThat(bookingPlan.getEndDate()).isEqualTo(MONDAY.plusDays(1));
@@ -74,8 +75,8 @@ class BookingPlanTest {
 
         bookingPlan.markPaid(12L);
 
-        assertThat(bookingPlan.getStatus()).isEqualTo(BookingStatus.CONFIRMED);
-        assertThat(bookingPlan.getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingStatus.CONFIRMED);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
+        assertThat(bookingPlan.getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingVisitStatus.CONFIRMED);
         assertThat(bookingPlan.getVisits()).extracting(BookingVisit::getPaymentId).containsOnly(12L);
     }
 

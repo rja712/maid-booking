@@ -10,11 +10,11 @@ import java.time.LocalDateTime;
 
 @Component
 @RequiredArgsConstructor
-public class MaidCalendarChecker {
+public class MaidAvailabilityHelper {
 
     private final BookingPlanRepository bookingPlanRepository;
 
-    public void ensureSlotIsFree(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
+    public void isAvailable(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
 
         boolean endsOnSameDay = startTime.toLocalDate().equals(endTime.toLocalDate());
         boolean insideWorkingHours = maid.getWorkingHours().stream()
@@ -29,7 +29,7 @@ public class MaidCalendarChecker {
             throw new ConflictException("maid " + maid.getId() + " does not work from " + startTime + " to " + endTime);
         }
 
-        long activeVisitCount = bookingPlanRepository.countVisitsByMaidIdOverlappingTimeRange(maid.getId(), startTime, endTime, LocalDateTime.now());
+        long activeVisitCount = bookingPlanRepository.countBookingVisitByAvailableMaidByTimeRange(maid.getId(), startTime, endTime, LocalDateTime.now());
 
         if (activeVisitCount > 0) {
             throw new ConflictException("maid " + maid.getId() + " is already booked between " + startTime + " and " + endTime);
