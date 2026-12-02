@@ -5,8 +5,8 @@ import com.maidbooking.mapper.MaidMapper;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.enums.Gender;
 import com.maidbooking.model.enums.ServiceType;
-import com.maidbooking.model.request.AddMaidRequest;
-import com.maidbooking.model.response.AddMaidResponse;
+import com.maidbooking.model.request.CreateMaidRequest;
+import com.maidbooking.model.response.CreateMaidResponse;
 import com.maidbooking.repository.MaidRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -39,20 +39,20 @@ class MaidOnboardingServiceTest {
     @InjectMocks
     private MaidOnboardingService onboardingService;
 
-    private final AddMaidRequest request = new AddMaidRequest("Asha", "123456789012", Gender.FEMALE, "Koramangala", Set.of(ServiceType.CLEANING), BigDecimal.valueOf(250),
-            List.of(new AddMaidRequest.WorkingHours(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(17, 0))));
+    private final CreateMaidRequest request = new CreateMaidRequest("Asha", "123456789012", Gender.FEMALE, "Koramangala", Set.of(ServiceType.CLEANING), BigDecimal.valueOf(250),
+            List.of(new CreateMaidRequest.WorkingHours(DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(17, 0))));
 
     @Test
     void savesNewMaidAndReturnsItsResponse() {
         Maid maid = new Maid();
         Maid savedMaid = new Maid();
-        AddMaidResponse response = new AddMaidResponse(1L);
+        CreateMaidResponse response = new CreateMaidResponse(1L, "Asha");
         when(maidRepository.existsByGovernmentId("123456789012")).thenReturn(false);
         when(maidMapper.toEntity(request)).thenReturn(maid);
         when(maidRepository.save(maid)).thenReturn(savedMaid);
-        when(maidMapper.toAddMaidResponse(savedMaid)).thenReturn(response);
+        when(maidMapper.toCreateMaidResponse(savedMaid)).thenReturn(response);
 
-        AddMaidResponse result = onboardingService.addMaid(request);
+        CreateMaidResponse result = onboardingService.createMaid(request);
 
         assertThat(result).isSameAs(response);
     }
@@ -61,7 +61,7 @@ class MaidOnboardingServiceTest {
     void rejectsMaidWhoseGovernmentIdIsAlreadyOnboarded() {
         when(maidRepository.existsByGovernmentId("123456789012")).thenReturn(true);
 
-        assertThatThrownBy(() -> onboardingService.addMaid(request))
+        assertThatThrownBy(() -> onboardingService.createMaid(request))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("a maid with this governmentId is already onboarded");
         verify(maidRepository, never()).save(any());

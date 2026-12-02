@@ -60,7 +60,7 @@ class MaidBookingFlowTest {
 
     @Test
     void onboardsMaid() throws Exception {
-        addMaid("Onboard", nextGovernmentId())
+        createMaid("Onboard", nextGovernmentId())
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber());
     }
@@ -68,16 +68,16 @@ class MaidBookingFlowTest {
     @Test
     void rejectsMaidWithSameGovernmentIdTwice() throws Exception {
         String governmentId = nextGovernmentId();
-        addMaid("First", governmentId).andExpect(status().isCreated());
+        createMaid("First", governmentId).andExpect(status().isCreated());
 
-        addMaid("Second", governmentId)
+        createMaid("Second", governmentId)
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value("a maid with this governmentId is already onboarded"));
     }
 
     @Test
     void rejectsInvalidOnboardingRequest() throws Exception {
-        addMaid("Invalid", "123")
+        createMaid("Invalid", "123")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.message").value("governmentId must be a 12 digit Aadhaar number"));
     }
@@ -227,7 +227,7 @@ class MaidBookingFlowTest {
     }
 
     private long onboardMaid(String name) throws Exception {
-        String body = addMaid(name, nextGovernmentId())
+        String body = createMaid(name, nextGovernmentId())
                 .andExpect(status().isCreated())
                 .andReturn()
                 .getResponse()
@@ -236,7 +236,7 @@ class MaidBookingFlowTest {
         return maid.get("id").asLong();
     }
 
-    private ResultActions addMaid(String name, String governmentId) throws Exception {
+    private ResultActions createMaid(String name, String governmentId) throws Exception {
         List<Map<String, String>> weekdayHours = new ArrayList<>();
         for (DayOfWeek day : List.of(DayOfWeek.MONDAY, DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY)) {
             weekdayHours.add(Map.of("dayOfWeek", day.name(), "startTime", "09:00", "endTime", "17:00"));

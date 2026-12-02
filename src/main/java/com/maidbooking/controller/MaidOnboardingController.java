@@ -1,7 +1,7 @@
 package com.maidbooking.controller;
 
-import com.maidbooking.model.request.AddMaidRequest;
-import com.maidbooking.model.response.AddMaidResponse;
+import com.maidbooking.model.request.CreateMaidRequest;
+import com.maidbooking.model.response.CreateMaidResponse;
 import com.maidbooking.service.onboarding.MaidOnboardingService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -17,7 +17,7 @@ public class MaidOnboardingController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public AddMaidResponse addMaid(@Valid @RequestBody AddMaidRequest request) {
-        return maidOnboardingService.addMaid(request);
+    public CreateMaidResponse createMaid(@Valid @RequestBody CreateMaidRequest request) {
+        return maidOnboardingService.createMaid(request);
     }
 }

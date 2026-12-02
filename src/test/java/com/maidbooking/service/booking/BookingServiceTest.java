@@ -12,7 +12,7 @@ import com.maidbooking.model.enums.BookingStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.ServiceType;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.model.response.BookMaidResponse;
+import com.maidbooking.model.response.BookingResponse;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.service.booking.strategy.BookingStrategy;
@@ -89,14 +89,14 @@ class BookingServiceTest {
         Maid maid = maidOffering(ServiceType.CLEANING);
         BookingPlan bookingPlan = new BookingPlan();
         BookingPlan savedBookingPlan = new BookingPlan();
-        BookMaidResponse response = new BookMaidResponse(10L, BookingStatus.PENDING_PAYMENT, BigDecimal.valueOf(250), List.of());
+        BookingResponse response = new BookingResponse(10L, BookingStatus.PENDING_PAYMENT, BigDecimal.valueOf(250), List.of());
         when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
         when(strategyFactory.strategyFor(BookingType.SCHEDULED)).thenReturn(strategy);
         when(strategy.createBookingPlan(request, maid)).thenReturn(bookingPlan);
         when(bookingPlanRepository.save(bookingPlan)).thenReturn(savedBookingPlan);
         when(bookingMapper.toBookMaidResponse(savedBookingPlan)).thenReturn(response);
 
-        BookMaidResponse result = bookingService.bookMaid(request);
+        BookingResponse result = bookingService.bookMaid(request);
 
         assertThat(result).isSameAs(response);
     }

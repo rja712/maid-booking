@@ -8,7 +8,7 @@ import com.maidbooking.mapper.BookingMapper;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.request.BookMaidRequest;
-import com.maidbooking.model.response.BookMaidResponse;
+import com.maidbooking.model.response.BookingResponse;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.service.booking.strategy.BookingStrategyFactory;
@@ -27,7 +27,7 @@ public class BookingService {
     private final LockProviderFactory lockProviderFactory;
     private final TransactionTemplate transactionTemplate;
 
-    public BookMaidResponse bookMaid(BookMaidRequest request) {
+    public BookingResponse bookMaid(BookMaidRequest request) {
 
         String lockKey = "maid:" + request.maidId();
         LockProvider lockProvider = lockProviderFactory.lockProvider();
@@ -40,7 +40,7 @@ public class BookingService {
         }
     }
 
-    private BookMaidResponse createBookingPlan(BookMaidRequest request) {
+    private BookingResponse createBookingPlan(BookMaidRequest request) {
 
         Maid maid = maidRepository.findById(request.maidId())
                 .orElseThrow(() -> new NotFoundException("maid " + request.maidId() + " not found"));
