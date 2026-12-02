@@ -24,3 +24,6 @@ spring:
 booking:
   recurring:
     max-bookings: 100
+  lock:
+    type: local
+    wait-timeout: 2s

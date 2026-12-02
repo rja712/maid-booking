@@ -13,12 +13,9 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Component
 public class AvailabilityFilter implements MaidFilter {
-
-    private static final List<BookingStatus> UNAVAILABLE_STATUSES = List.of(BookingStatus.PENDING_PAYMENT, BookingStatus.CONFIRMED);
 
     @Override
     public Specification<Maid> toSpecification(SearchMaidsRequest request) {
@@ -35,7 +32,7 @@ public class AvailabilityFilter implements MaidFilter {
             Root<Plan> plan = bookedMaidIds.from(Plan.class);
             Join<Plan, Booking> booking = plan.join("bookings");
 
-            Predicate takesTheSlot = booking.get("status").in(UNAVAILABLE_STATUSES);
+            Predicate takesTheSlot = booking.get("status").in(BookingStatus.ACTIVE_STATUSES);
             Predicate overlapsRequestedTime = builder.and(
                     builder.lessThan(booking.get("startTime"), requestedEnd),
                     builder.greaterThan(booking.get("endTime"), requestedStart));
