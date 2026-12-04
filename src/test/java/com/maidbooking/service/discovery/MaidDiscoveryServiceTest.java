@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 
@@ -42,7 +43,7 @@ class MaidDiscoveryServiceTest {
 
     private MaidDiscoveryService discoveryService;
 
-    private final SearchMaidsRequest request = new SearchMaidsRequest("Koramangala", ServiceType.CLEANING, null, null, null, null, null, null);
+    private final SearchMaidsRequest request = new SearchMaidsRequest(List.of("Koramangala"), List.of(ServiceType.CLEANING), LocalDate.of(2026, 12, 7), null, null, null, null, null);
     private final Specification<Maid> anyCondition = (maid, query, builder) -> builder.conjunction();
 
     @BeforeEach

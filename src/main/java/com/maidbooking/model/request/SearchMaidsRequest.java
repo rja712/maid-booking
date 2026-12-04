@@ -7,26 +7,26 @@ import jakarta.validation.constraints.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.List;
 
 public record SearchMaidsRequest(
 
-        @NotBlank(message = "locality is required")
-        @Schema(example = "Koramangala")
-        String locality,
+        @Schema(description = "Maids in any of these localities. Empty means all localities")
+        List<String> localities,
 
-        @NotNull(message = "serviceType is required")
-        @Schema(example = "CLEANING")
-        ServiceType serviceType,
+        @Schema(description = "Maids who offer any of these services. Empty means all services")
+        List<ServiceType> serviceTypes,
 
-        @Schema(description = "Only maids who work on this day. Do not send with startTime and endTime", example = "2026-12-14")
+        @NotNull(message = "date is required")
+        @Schema(description = "Only maids who work on this day", example = "2026-12-14")
         LocalDate date,
 
-        @Schema(description = "Only maids who are free from startTime to endTime, same day", example = "2026-12-14T10:00")
-        LocalDateTime startTime,
+        @Schema(type = "string", description = "With endTime, only maids who work and are free in this time", example = "10:00")
+        LocalTime startTime,
 
-        @Schema(example = "2026-12-14T12:00")
-        LocalDateTime endTime,
+        @Schema(type = "string", example = "12:00")
+        LocalTime endTime,
 
         @DecimalMin(value = "0.0", message = "minRating must be between 0 and 5")
         @DecimalMax(value = "5.0", message = "minRating must be between 0 and 5")
@@ -41,12 +41,6 @@ public record SearchMaidsRequest(
         Gender gender) {
 
     @Schema(hidden = true)
-    @AssertTrue(message = "give either date or a time range, not both")
-    public boolean isEitherDateOrTimeRange() {
-        return date == null || (startTime == null && endTime == null);
-    }
-
-    @Schema(hidden = true)
     @AssertTrue(message = "startTime and endTime must be given together")
     public boolean isTimeRangeComplete() {
         return (startTime == null) == (endTime == null);
@@ -56,11 +50,5 @@ public record SearchMaidsRequest(
     @AssertTrue(message = "endTime must be after startTime")
     public boolean isEndAfterStart() {
         return startTime == null || endTime == null || endTime.isAfter(startTime);
-    }
-
-    @Schema(hidden = true)
-    @AssertTrue(message = "startTime and endTime must be on the same day")
-    public boolean isOnSameDay() {
-        return startTime == null || endTime == null || startTime.toLocalDate().equals(endTime.toLocalDate());
     }
 }

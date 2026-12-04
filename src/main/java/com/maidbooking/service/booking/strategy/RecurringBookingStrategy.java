@@ -65,7 +65,7 @@ public class RecurringBookingStrategy extends BookingStrategy {
         }
 
         for (BookingVisit visit : visits) {
-            maidAvailabilityHelper.isAvailable(maid, visit.getStartTime(), visit.getEndTime());
+            maidAvailabilityHelper.ensureAvailable(maid, visit.getStartTime(), visit.getEndTime());
         }
 
         return newBookingPlan(request, request.cronExpression(), request.startTime().toLocalDate(), request.endDate(), visits);

@@ -13,7 +13,7 @@ public class WorkingHoursFilter implements MaidFilter {
 
     @Override
     public Specification<Maid> toSpecification(SearchMaidsRequest request) {
-        if (request.startTime() == null || request.endTime() == null) {
+        if (request.date() == null) {
             return noCondition();
         }
         return (maid, query, builder) -> {
@@ -21,10 +21,15 @@ public class WorkingHoursFilter implements MaidFilter {
             query.distinct(true);
             Join<Maid, WorkingHours> hours = maid.join("workingHours");
 
-            Predicate isSameDay = builder.equal(hours.get("dayOfWeek"), request.startTime().getDayOfWeek());
-            Predicate startsBeforeRequestedStart = builder.lessThanOrEqualTo(hours.get("startTime"), request.startTime().toLocalTime());
-            Predicate endsAfterRequestedEnd = builder.greaterThanOrEqualTo(hours.get("endTime"), request.endTime().toLocalTime());
-            Predicate isWorkingInRequestedSlot = builder.and(isSameDay, startsBeforeRequestedStart, endsAfterRequestedEnd);
+            Predicate isWorkingDay = builder.equal(hours.get("dayOfWeek"), request.date().getDayOfWeek());
+            boolean hasTimeRange = request.startTime() != null && request.endTime() != null;
+            if (!hasTimeRange) {
+                return isWorkingDay;
+            }
+
+            Predicate startsBeforeRequestedStart = builder.lessThanOrEqualTo(hours.get("startTime"), request.startTime());
+            Predicate endsAfterRequestedEnd = builder.greaterThanOrEqualTo(hours.get("endTime"), request.endTime());
+            Predicate isWorkingInRequestedSlot = builder.and(isWorkingDay, startsBeforeRequestedStart, endsAfterRequestedEnd);
 
             return isWorkingInRequestedSlot;
         };

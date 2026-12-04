@@ -104,7 +104,7 @@ class RecurringBookingStrategyTest {
 
         strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid);
 
-        verify(calendarChecker, times(5)).isAvailable(eq(maid), any(), any());
+        verify(calendarChecker, times(5)).ensureAvailable(eq(maid), any(), any());
     }
 
     @Test
@@ -125,7 +125,7 @@ class RecurringBookingStrategyTest {
     @Test
     void failsWhenAnyVisitIsNotFree() {
         LocalDateTime wednesday10Am = MONDAY_10_AM.plusDays(2);
-        lenient().doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).isAvailable(any(), eq(wednesday10Am), any());
+        lenient().doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureAvailable(any(), eq(wednesday10Am), any());
 
         assertThatThrownBy(() -> strategy.prepareBookingPlan(request(WEEKDAYS_AT_10_AM, 60, FRIDAY), maid()))
                 .isInstanceOf(ConflictException.class)

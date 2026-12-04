@@ -210,10 +210,10 @@ class MaidBookingFlowTest {
     @Test
     void unknownValueInSearchListsTheAllowedValues() throws Exception {
         mockMvc.perform(get("/api/maids/search")
-                        .param("locality", "Koramangala")
-                        .param("serviceType", "GARDENING"))
+                        .param("date", "2026-12-14")
+                        .param("serviceTypes", "CLEANING,GARDENING"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.message").value("serviceType has an invalid value GARDENING, allowed values are [CLEANING, COOKING, DISHWASHING]"));
+                .andExpect(jsonPath("$.message").value("serviceTypes has an invalid value CLEANING,GARDENING, allowed values are [CLEANING, COOKING, DISHWASHING]"));
     }
 
     @Test
@@ -286,10 +286,11 @@ class MaidBookingFlowTest {
 
     private ResultActions searchMaids(String name, LocalDateTime startTime, LocalDateTime endTime) throws Exception {
         return mockMvc.perform(get("/api/maids/search")
-                .param("locality", name + "-town")
-                .param("serviceType", "CLEANING")
-                .param("startTime", startTime.toString())
-                .param("endTime", endTime.toString()));
+                .param("localities", name + "-town")
+                .param("serviceTypes", "CLEANING")
+                .param("date", startTime.toLocalDate().toString())
+                .param("startTime", startTime.toLocalTime().toString())
+                .param("endTime", endTime.toLocalTime().toString()));
     }
 
     private ResultActions bookScheduled(long maidId, LocalDateTime startTime, int durationInMinutes) throws Exception {

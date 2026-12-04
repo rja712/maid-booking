@@ -74,14 +74,14 @@ class CancellationServiceTest {
     }
 
     @Test
-    void singleVisitCancelsOnlyThatVisitAndTerminatesThePlan() {
+    void singleVisitCancelsOnlyThatVisitAndKeepsThePlanConfirmed() {
         BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
 
         CancelBookingResponse response = cancellationService.cancel(singleVisit(11L));
 
         assertThat(nextWeekVisit.getStatus()).isEqualTo(BookingVisitStatus.CANCELLED);
         assertThat(twoWeeksVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
-        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
         assertThat(response.cancelledVisitIds()).containsExactly(11L);
     }
 
@@ -108,13 +108,13 @@ class CancellationServiceTest {
     }
 
     @Test
-    void cancellingTheLastUpcomingVisitTerminatesThePlan() {
+    void cancellingTheLastUpcomingVisitKeepsThePlanConfirmed() {
         twoWeeksVisit.setStatus(BookingVisitStatus.CANCELLED);
         BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
 
         cancellationService.cancel(singleVisit(11L));
 
-        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
     }
 
     @Test

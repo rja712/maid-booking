@@ -14,14 +14,14 @@ public class MaidAvailabilityHelper {
 
     private final BookingPlanRepository bookingPlanRepository;
 
-    public void isAvailable(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
+    public void ensureAvailable(Maid maid, LocalDateTime startTime, LocalDateTime endTime) {
 
         boolean endsOnSameDay = startTime.toLocalDate().equals(endTime.toLocalDate());
         boolean insideWorkingHours = maid.getWorkingHours().stream()
                 .anyMatch(hours -> {
                     boolean isSameDay = hours.getDayOfWeek() == startTime.getDayOfWeek();
-                    boolean startsAfterShiftStart = hours.getStartTime().isBefore(startTime.toLocalTime()) || hours.getStartTime().equals(startTime.toLocalTime());
-                    boolean endsBeforeShiftEnd = hours.getEndTime().isAfter(endTime.toLocalTime()) || hours.getEndTime().equals(endTime.toLocalTime());
+                    boolean startsAfterShiftStart = !hours.getStartTime().isAfter(startTime.toLocalTime());
+                    boolean endsBeforeShiftEnd = !hours.getEndTime().isBefore(endTime.toLocalTime());
                     return isSameDay && startsAfterShiftStart && endsBeforeShiftEnd;
                 });
 

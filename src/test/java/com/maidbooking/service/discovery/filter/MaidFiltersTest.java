@@ -42,7 +42,6 @@ class MaidFiltersTest {
             new MinRatingFilter(),
             new MaxPriceFilter(),
             new GenderFilter(),
-            new WorkingDayFilter(),
             new WorkingHoursFilter(),
             new AvailabilityFilter());
 
@@ -61,7 +60,7 @@ class MaidFiltersTest {
         faraway.setLocality("Otherville");
         maidRepository.save(faraway);
 
-        List<String> found = search(new SearchMaidsRequest("testville", ServiceType.CLEANING, null, null, null, null, null, null));
+        List<String> found = search(new SearchMaidsRequest(List.of("testville"), List.of(ServiceType.CLEANING), null, null, null, null, null, null));
 
         assertThat(found).containsExactly("local");
     }
@@ -72,7 +71,7 @@ class MaidFiltersTest {
         saveMaidOffering("cook", ServiceType.COOKING);
         saveMaidOffering("both", ServiceType.CLEANING, ServiceType.COOKING);
 
-        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.COOKING, null, null, null, null, null, null));
+        List<String> found = search(new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.COOKING), null, null, null, null, null, null));
 
         assertThat(found).containsExactlyInAnyOrder("cook", "both");
     }
@@ -83,7 +82,7 @@ class MaidFiltersTest {
         saveMaidWithRating("exact", 4.0);
         saveMaidWithRating("high", 4.8);
 
-        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, null, null, 4.0, null, null));
+        List<String> found = search(new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.CLEANING), null, null, null, 4.0, null, null));
 
         assertThat(found).containsExactlyInAnyOrder("exact", "high");
     }
@@ -94,7 +93,7 @@ class MaidFiltersTest {
         saveMaidWithPrice("exact", 200);
         saveMaidWithPrice("costly", 300);
 
-        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, null, null, null, BigDecimal.valueOf(200), null));
+        List<String> found = search(new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.CLEANING), null, null, null, null, BigDecimal.valueOf(200), null));
 
         assertThat(found).containsExactlyInAnyOrder("cheap", "exact");
     }
@@ -108,9 +107,48 @@ class MaidFiltersTest {
         man.setGender(Gender.MALE);
         maidRepository.save(man);
 
-        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, null, null, null, null, Gender.MALE));
+        List<String> found = search(new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.CLEANING), null, null, null, null, null, Gender.MALE));
 
         assertThat(found).containsExactly("man");
+    }
+
+    @Test
+    void findsMaidsInAnyOfTheRequestedLocalities() {
+        saveMaid("local");
+        Maid nearby = newMaid("nearby");
+        nearby.setLocality("Nearville");
+        maidRepository.save(nearby);
+        Maid faraway = newMaid("faraway");
+        faraway.setLocality("Otherville");
+        maidRepository.save(faraway);
+
+        List<String> found = search(new SearchMaidsRequest(List.of(LOCALITY, "nearville"), List.of(ServiceType.CLEANING), null, null, null, null, null, null));
+
+        assertThat(found).containsExactlyInAnyOrder("local", "nearby");
+    }
+
+    @Test
+    void findsMaidsWhoOfferAnyOfTheRequestedServices() {
+        saveMaidOffering("cleaner", ServiceType.CLEANING);
+        saveMaidOffering("cook", ServiceType.COOKING);
+        saveMaidOffering("dishwasher", ServiceType.DISHWASHING);
+        saveMaidOffering("both", ServiceType.CLEANING, ServiceType.COOKING);
+
+        List<String> found = search(new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.CLEANING, ServiceType.COOKING), null, null, null, null, null, null));
+
+        assertThat(found).containsExactlyInAnyOrder("cleaner", "cook", "both");
+    }
+
+    @Test
+    void emptyLocalitiesAndServiceTypesMatchEveryMaid() {
+        saveMaidOffering("cook", ServiceType.COOKING);
+        Maid faraway = newMaid("faraway");
+        faraway.setLocality("Otherville");
+        maidRepository.save(faraway);
+
+        List<String> found = search(new SearchMaidsRequest(List.of(), List.of(), null, null, null, null, null, null));
+
+        assertThat(found).contains("cook", "faraway");
     }
 
     @Test
@@ -118,7 +156,7 @@ class MaidFiltersTest {
         saveMaid("first");
         saveMaid("second");
 
-        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, null, null, null, null, null));
+        List<String> found = search(new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.CLEANING), null, null, null, null, null, null));
 
         assertThat(found).containsExactlyInAnyOrder("first", "second");
     }
@@ -149,6 +187,15 @@ class MaidFiltersTest {
         List<String> found = search(cleaningRequestOn(MONDAY));
 
         assertThat(found).containsExactly("part-booked");
+    }
+
+    @Test
+    void findsMaidWhoOffersManyServicesOnlyOnce() {
+        saveMaidOffering("all-rounder", ServiceType.CLEANING, ServiceType.COOKING, ServiceType.DISHWASHING);
+
+        List<String> found = search(cleaningRequestBetween(at(10), at(12)));
+
+        assertThat(found).containsExactly("all-rounder");
     }
 
     @Test
@@ -303,7 +350,7 @@ class MaidFiltersTest {
         Maid bookedMaid = saveMaid("booked");
         saveVisit(bookedMaid, at(10), at(12), BookingPlanStatus.CONFIRMED);
 
-        List<String> found = search(new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, at(11), at(13), 4.0, null, null));
+        List<String> found = search(new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.CLEANING), MONDAY, LocalTime.of(11, 0), LocalTime.of(13, 0), 4.0, null, null));
 
         assertThat(found).containsExactly("match");
     }
@@ -316,11 +363,11 @@ class MaidFiltersTest {
     }
 
     private SearchMaidsRequest cleaningRequestBetween(LocalDateTime start, LocalDateTime end) {
-        return new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, null, start, end, null, null, null);
+        return new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.CLEANING), start.toLocalDate(), start.toLocalTime(), end.toLocalTime(), null, null, null);
     }
 
     private SearchMaidsRequest cleaningRequestOn(LocalDate date) {
-        return new SearchMaidsRequest(LOCALITY, ServiceType.CLEANING, date, null, null, null, null, null);
+        return new SearchMaidsRequest(List.of(LOCALITY), List.of(ServiceType.CLEANING), date, null, null, null, null, null);
     }
 
     private LocalDateTime at(int hour) {

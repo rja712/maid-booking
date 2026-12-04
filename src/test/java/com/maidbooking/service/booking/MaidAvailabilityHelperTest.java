@@ -49,7 +49,7 @@ class MaidAvailabilityHelperTest {
     void passesWhenSlotIsInsideWorkingHoursAndFree() {
         when(bookingPlanRepository.countActiveVisitByMaidByTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(0L);
 
-        assertThatCode(() -> calendarChecker.isAvailable(maid, MONDAY_10_AM, MONDAY_12_PM)).doesNotThrowAnyException();
+        assertThatCode(() -> calendarChecker.ensureAvailable(maid, MONDAY_10_AM, MONDAY_12_PM)).doesNotThrowAnyException();
     }
 
     @Test
@@ -58,7 +58,7 @@ class MaidAvailabilityHelperTest {
         LocalDateTime shiftEnd = MONDAY_10_AM.withHour(17);
         when(bookingPlanRepository.countActiveVisitByMaidByTimeRange(anyLong(), any(), any(), any())).thenReturn(0L);
 
-        assertThatCode(() -> calendarChecker.isAvailable(maid, shiftStart, shiftEnd)).doesNotThrowAnyException();
+        assertThatCode(() -> calendarChecker.ensureAvailable(maid, shiftStart, shiftEnd)).doesNotThrowAnyException();
     }
 
     @Test
@@ -89,13 +89,13 @@ class MaidAvailabilityHelperTest {
     void rejectsSlotWhenMaidIsAlreadyBooked() {
         when(bookingPlanRepository.countActiveVisitByMaidByTimeRange(eq(1L), eq(MONDAY_10_AM), eq(MONDAY_12_PM), any())).thenReturn(1L);
 
-        assertThatThrownBy(() -> calendarChecker.isAvailable(maid, MONDAY_10_AM, MONDAY_12_PM))
+        assertThatThrownBy(() -> calendarChecker.ensureAvailable(maid, MONDAY_10_AM, MONDAY_12_PM))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("maid 1 is already booked between " + MONDAY_10_AM + " and " + MONDAY_12_PM);
     }
 
     private void assertDoesNotWork(LocalDateTime startTime, LocalDateTime endTime) {
-        assertThatThrownBy(() -> calendarChecker.isAvailable(maid, startTime, endTime))
+        assertThatThrownBy(() -> calendarChecker.ensureAvailable(maid, startTime, endTime))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("maid 1 does not work from " + startTime + " to " + endTime);
         verifyNoInteractions(bookingPlanRepository);

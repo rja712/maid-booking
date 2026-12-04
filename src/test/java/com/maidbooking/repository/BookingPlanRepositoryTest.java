@@ -107,49 +107,8 @@ class BookingPlanRepositoryTest {
     }
 
     @Test
-    void expiresOnlyThePlanAndLeavesItsVisitsBooked() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, EXPIRED_HOLD);
-
-        expireOverdueHolds();
-
-        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.EXPIRED);
-        assertThat(planOfTestMaid().getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingVisitStatus.BOOKED);
-    }
-
-    @Test
-    void expiresPendingPlanWhenHoldEndsExactlyNow() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, NOW);
-
-        expireOverdueHolds();
-
-        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.EXPIRED);
-    }
-
-    @Test
-    void keepsPendingPlanWhoseHoldIsStillLive() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, LIVE_HOLD);
-
-        expireOverdueHolds();
-
-        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.HELD);
-        assertThat(planOfTestMaid().getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingVisitStatus.BOOKED);
-    }
-
-    @Test
-    void keepsConfirmedPlanEvenWhenItsHoldTimeHasPassed() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.CONFIRMED, EXPIRED_HOLD);
-
-        expireOverdueHolds();
-
-        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
-        assertThat(planOfTestMaid().getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingVisitStatus.BOOKED);
-    }
-
-    @Test
     void expiredPlanNoLongerBlocksTheSlot() {
         saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, EXPIRED_HOLD);
-
-        expireOverdueHolds();
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
     }
@@ -160,21 +119,6 @@ class BookingPlanRepositoryTest {
         planOfTestMaid().setStatus(BookingPlanStatus.PAYMENT_IN_PROGRESS);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isTrue();
-    }
-
-    @Test
-    void keepsPlanWhosePaymentIsInProgressEvenWhenHoldHasExpired() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, EXPIRED_HOLD);
-        planOfTestMaid().setStatus(BookingPlanStatus.PAYMENT_IN_PROGRESS);
-
-        expireOverdueHolds();
-
-        assertThat(planOfTestMaid().getStatus()).isEqualTo(BookingPlanStatus.PAYMENT_IN_PROGRESS);
-        assertThat(planOfTestMaid().getVisits()).extracting(BookingVisit::getStatus).containsOnly(BookingVisitStatus.BOOKED);
-    }
-
-    private void expireOverdueHolds() {
-        bookingPlanRepository.markBookingPlanExpired(NOW);
     }
 
     private BookingPlan planOfTestMaid() {

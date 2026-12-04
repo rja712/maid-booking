@@ -71,7 +71,11 @@ public class CancellationService {
         }
 
         futureVisits.forEach(visit -> visit.setStatus(BookingVisitStatus.CANCELLED));
-        bookingPlan.setStatus(BookingPlanStatus.TERMINATED);
+
+        boolean isWholePlanCancel = request.scope() == CancellationScope.WHOLE_PLAN;
+        if (isWholePlanCancel) {
+            bookingPlan.setStatus(BookingPlanStatus.TERMINATED);
+        }
 
         BigDecimal refundAmount = refundCreationHelper.createRefunds(bookingPlan, futureVisits, now);
 

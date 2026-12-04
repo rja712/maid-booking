@@ -56,12 +56,15 @@ All errors come back as `{"message": "..."}` with 400, 404 or 409.
 
 ### 2. Search maids
 
-`GET /api/maids/search?locality=Whitefield&serviceType=CLEANING`
+`GET /api/maids/search?date=2026-12-14&localities=Whitefield,Koramangala&serviceTypes=CLEANING,COOKING`
+
+- `date` is required. Only maids who work on this day.
 
 Optional filters:
 
-- `startTime` and `endTime` - only maids who are free for this time. Same day only.
-- `date` - only maids who work on this day. Give either date or a time range, not both.
+- `localities` - maids in any of these. Not given means all localities.
+- `serviceTypes` - maids who offer any of these. Not given means all services.
+- `startTime` and `endTime` (like `10:00`, `12:00`) - only maids who work and are free in this time on that date.
 - `minRating`, `maxPricePerHour`, `gender`
 
 To add a new filter, add a new `MaidFilter` class. The search picks it up on its own.
@@ -90,7 +93,7 @@ Three booking types:
 ```
 
 - The response has the plan id, the visit ids, the total amount and `holdExpiresAt`.
-- The plan starts as `HELD`. You have 15 minutes to pay. After that the slot is released.
+- The plan starts as `HELD`. You have 15 minutes to pay. After that the slot is free again and the plan can not be paid.
 - SCHEDULED and RECURRING must start at least 15 minutes from now. For sooner, use INSTANT.
 - If even one visit of a recurring plan clashes, the whole booking is rejected.
 - A recurring plan can have at most 100 visits.
@@ -126,7 +129,8 @@ Three booking types:
 - For SINGLE_VISIT, id is the visit id. For WHOLE_PLAN, id is the plan id.
 - Only paid plans can be cancelled.
 - Only visits that have not started are cancelled. Past visits stay as they are.
-- After a cancel the plan becomes `TERMINATED`. Remaining visits stay booked.
+- WHOLE_PLAN: every future visit is cancelled and the plan becomes `TERMINATED`.
+- SINGLE_VISIT: only that visit is cancelled. The plan stays `CONFIRMED` and its other visits stay booked.
 - The cancelled slot is free again right away. Anyone can book it.
 - Cancelling the same visit again is fine. It just cancels nothing.
 - Refund is not paid in the same call. One refund row is saved per visit, and a background job pays it within a minute.
@@ -138,21 +142,21 @@ Refund policy: full refund if you cancel 24 hours or more before the visit, 50% 
 ### Statuses
 
 ```
-Plan:    HELD -> PAYMENT_IN_PROGRESS -> CONFIRMED -> TERMINATED
-         HELD -> EXPIRED (hold time over, not paid)
+Plan:    HELD -> PAYMENT_IN_PROGRESS -> CONFIRMED -> TERMINATED (whole plan cancelled)
 Visit:   BOOKED -> CANCELLED
 Payment: PENDING -> SUCCESS or FAILED
 Refund:  PENDING -> PAYMENT_IN_PROGRESS -> REFUNDED
 ```
 
+There is no EXPIRED status. A HELD plan whose `holdExpiresAt` is past is expired. Booking, search and payment all check that time.
+
 A failed payment puts the plan back to HELD. A failed refund puts the refund back to PENDING, so the job tries again.
 
 ### When is a maid busy
 
-A visit blocks the maid only if the visit is BOOKED and its plan is one of these:
+A visit blocks the maid if the visit is BOOKED and its plan is:
 
-- CONFIRMED or TERMINATED
-- PAYMENT_IN_PROGRESS
+- CONFIRMED or PAYMENT_IN_PROGRESS
 - HELD, and the hold time is not over yet
 
 Booking and search both use this same rule.
@@ -173,7 +177,6 @@ Booking and search both use this same rule.
 
 | Job | Every | What it does |
 |---|---|---|
-| BookingHoldExpiryJob | 1 min | Marks unpaid plans as EXPIRED once the hold is over |
 | PaymentReconciliationJob | 1 min | Retries payments stuck in PENDING for more than 2 minutes |
 | RefundProcessingJob | 1 min | Pays out PENDING refunds |
 
@@ -224,7 +227,7 @@ All in `application.yml`.
 
 - A customer is just a customerId string. No login.
 - A visit cannot cross midnight.
-- Search with a time range checks one day only.
+- Search with a time range checks one day only, the given date.
 - One payment per plan, paid upfront for all visits.
 - A refund goes back through the same method that was used to pay.
 - The payment gateway is a mock with random answers. (80% mock success)

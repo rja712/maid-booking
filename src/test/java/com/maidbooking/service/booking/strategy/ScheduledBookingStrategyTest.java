@@ -89,12 +89,12 @@ class ScheduledBookingStrategyTest {
 
         strategy.prepareBookingPlan(request, maid);
 
-        verify(calendarChecker).isAvailable(maid, MONDAY_10_AM, MONDAY_10_AM.plusHours(2));
+        verify(calendarChecker).ensureAvailable(maid, MONDAY_10_AM, MONDAY_10_AM.plusHours(2));
     }
 
     @Test
     void failsWhenMaidIsNotFree() {
-        doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).isAvailable(any(), any(), any());
+        doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureAvailable(any(), any(), any());
 
         assertThatThrownBy(() -> strategy.prepareBookingPlan(request, maid()))
                 .isInstanceOf(ConflictException.class)

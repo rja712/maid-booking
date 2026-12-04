@@ -24,7 +24,6 @@ spring:
 booking:
   hold:
     ttl: 15m
-    cleanup-interval: 1m
   recurring:
     max-visits: 100
   lock:

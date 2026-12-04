@@ -20,35 +20,36 @@ public class AvailabilityFilter implements MaidFilter {
 
     @Override
     public Specification<Maid> toSpecification(SearchMaidsRequest request) {
-        if (request.startTime() == null || request.endTime() == null) {
+        if (request.date() == null || request.startTime() == null || request.endTime() == null) {
             return noCondition();
         }
 
-        LocalDateTime requestedStart = request.startTime();
-        LocalDateTime requestedEnd = request.endTime();
+        LocalDateTime slotStart = request.date().atTime(request.startTime());
+        LocalDateTime slotEnd = request.date().atTime(request.endTime());
+        LocalDateTime now = LocalDateTime.now();
 
         return (maid, query, builder) -> {
 
-            Subquery<Long> busyMaidIds = query.subquery(Long.class);
-            Root<BookingPlan> plan = busyMaidIds.from(BookingPlan.class);
+            Subquery<Long> busyVisitIds = query.subquery(Long.class);
+            Root<BookingPlan> plan = busyVisitIds.from(BookingPlan.class);
             Join<BookingPlan, BookingVisit> visit = plan.join("visits");
 
+            Predicate isThisMaid = builder.equal(plan.get("maidId"), maid.get("id"));
+
             Predicate isVisitBooked = builder.equal(visit.get("status"), BookingVisitStatus.BOOKED);
-            Predicate isPlanPaidOrBeingPaid = plan.get("status").in(BookingPlanStatus.CONFIRMED, BookingPlanStatus.TERMINATED, BookingPlanStatus.PAYMENT_IN_PROGRESS);
-            Predicate isPlanPendingWithLiveHold = builder.and(
-                    builder.equal(plan.get("status"), BookingPlanStatus.HELD),
-                    builder.greaterThan(plan.get("holdExpiresAt"), LocalDateTime.now()));
-            Predicate isPlanBlockingMaid = builder.or(isPlanPaidOrBeingPaid, isPlanPendingWithLiveHold);
-            Predicate isVisitOverlapsWithOtherVisit = builder.and(
-                    builder.lessThan(visit.get("startTime"), requestedEnd),
-                    builder.greaterThan(visit.get("endTime"), requestedStart));
+            Predicate startsBeforeSlotEnds = builder.lessThan(visit.get("startTime"), slotEnd);
+            Predicate endsAfterSlotStarts = builder.greaterThan(visit.get("endTime"), slotStart);
 
-            busyMaidIds.select(plan.get("maidId")).where(
-                    isVisitBooked,
-                    isPlanBlockingMaid,
-                    isVisitOverlapsWithOtherVisit);
+            Predicate isPaidOrPaying = plan.get("status").in(BookingPlanStatus.CONFIRMED, BookingPlanStatus.PAYMENT_IN_PROGRESS);
+            Predicate isHeld = builder.equal(plan.get("status"), BookingPlanStatus.HELD);
+            Predicate isHoldLive = builder.greaterThan(plan.get("holdExpiresAt"), now);
+            Predicate isHeldAndLive = builder.and(isHeld, isHoldLive);
+            Predicate isPlanActive = builder.or(isPaidOrPaying, isHeldAndLive);
 
-            return builder.not(maid.get("id").in(busyMaidIds));
+            busyVisitIds.select(visit.get("id")).where(isThisMaid, isVisitBooked, startsBeforeSlotEnds, endsAfterSlotStarts, isPlanActive);
+
+            Predicate isBusy = builder.exists(busyVisitIds);
+            return builder.not(isBusy);
         };
     }
 }

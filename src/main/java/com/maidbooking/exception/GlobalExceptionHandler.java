@@ -4,6 +4,8 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.exc.InvalidFormatException;
 import com.maidbooking.model.response.ErrorResponse;
 import org.springframework.beans.TypeMismatchException;
+import org.springframework.core.convert.ConversionFailedException;
+import org.springframework.core.convert.TypeDescriptor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
@@ -112,7 +114,14 @@ public class GlobalExceptionHandler {
         }
 
         FieldError fieldError = (FieldError) error;
-        Class<?> requiredType = fieldError.unwrap(TypeMismatchException.class).getRequiredType();
+        TypeMismatchException typeMismatch = fieldError.unwrap(TypeMismatchException.class);
+        Class<?> requiredType = typeMismatch.getRequiredType();
+
+        if (typeMismatch.getCause() instanceof ConversionFailedException conversionFailure) {
+            TypeDescriptor targetType = conversionFailure.getTargetType();
+            TypeDescriptor elementType = targetType.getElementTypeDescriptor();
+            requiredType = elementType == null ? targetType.getType() : elementType.getType();
+        }
 
         return invalidValueMessage(fieldError.getField(), fieldError.getRejectedValue(), requiredType);
     }

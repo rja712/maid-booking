@@ -40,7 +40,7 @@ public class ScheduledBookingStrategy extends BookingStrategy {
 
         BookingVisit visit = new BookingVisit(startTime, request.durationInMinutes(), amount);
 
-        maidAvailabilityHelper.isAvailable(maid, visit.getStartTime(), visit.getEndTime());
+        maidAvailabilityHelper.ensureAvailable(maid, visit.getStartTime(), visit.getEndTime());
 
         LocalDate date = startTime.toLocalDate();
         return newBookingPlan(request, CronUtil.oneTime(startTime), date, date, List.of(visit));

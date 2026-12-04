@@ -111,7 +111,7 @@ class CancellationFlowTest {
 
         cancel(new CancelBookingRequest(CancellationScope.SINGLE_VISIT, tuesdayVisitId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.bookingPlanStatus").value("TERMINATED"))
+                .andExpect(jsonPath("$.bookingPlanStatus").value("CONFIRMED"))
                 .andExpect(jsonPath("$.cancelledVisitIds", contains((int) tuesdayVisitId)))
                 .andExpect(jsonPath("$.refundAmount").value(250.0));
     }

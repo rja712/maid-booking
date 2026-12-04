@@ -17,7 +17,6 @@ import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.model.request.MakePaymentRequest;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.PaymentRepository;
-import com.maidbooking.service.booking.BookingHoldExpiryJob;
 import com.maidbooking.service.payment.PaymentReconciliationJob;
 import com.maidbooking.service.payment.InboundPaymentService;
 import com.maidbooking.service.payment.processor.UpiPaymentProcessor;
@@ -86,9 +85,6 @@ class PaymentFlowTest {
 
     @Autowired
     private PaymentReconciliationJob reconciliationJob;
-
-    @Autowired
-    private BookingHoldExpiryJob holdExpiryJob;
 
     @Autowired
     private UpiPaymentProcessor upiProcessor;
@@ -209,8 +205,6 @@ class PaymentFlowTest {
         long maidId = maidOf(bookingPlanId);
         long paymentId = leavePaymentStuck(bookingPlanId);
         expireHoldOf(bookingPlanId);
-
-        holdExpiryJob.expireOverdueHolds();
 
         assertThat(statusOf(bookingPlanId)).isEqualTo(BookingPlanStatus.PAYMENT_IN_PROGRESS);
         assertThat(paymentStatusOf(paymentId)).isEqualTo(PaymentStatus.PENDING);

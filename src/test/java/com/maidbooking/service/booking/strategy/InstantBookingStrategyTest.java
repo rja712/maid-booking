@@ -76,12 +76,12 @@ class InstantBookingStrategyTest {
         BookingPlan bookingPlan = strategy.prepareBookingPlan(request, maid);
 
         BookingVisit visit = bookingPlan.getVisits().get(0);
-        verify(calendarChecker).isAvailable(maid, visit.getStartTime(), visit.getEndTime());
+        verify(calendarChecker).ensureAvailable(maid, visit.getStartTime(), visit.getEndTime());
     }
 
     @Test
     void failsWhenMaidIsNotFree() {
-        doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).isAvailable(any(), any(), any());
+        doThrow(new ConflictException("maid 1 is already booked")).when(calendarChecker).ensureAvailable(any(), any(), any());
 
         assertThatThrownBy(() -> strategy.prepareBookingPlan(request, maid()))
                 .isInstanceOf(ConflictException.class)
