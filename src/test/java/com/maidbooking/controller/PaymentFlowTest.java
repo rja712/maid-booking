@@ -150,7 +150,7 @@ class PaymentFlowTest {
 
         pay(newKey(), bookingPlanId, PaymentMethod.WALLET)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("booking plan " + bookingPlanId + " is CONFIRMED, only HELD plans can be paid"));
+                .andExpect(jsonPath("$.message").value("booking plan " + bookingPlanId + " is CONFIRMED, only RESERVED plans can be paid"));
     }
 
     @Test
@@ -185,7 +185,7 @@ class PaymentFlowTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.message").value(startsWith("booking plan " + bookingPlanId + " hold expired at")));
 
-        assertThat(statusOf(bookingPlanId)).isEqualTo(BookingPlanStatus.HELD);
+        assertThat(statusOf(bookingPlanId)).isEqualTo(BookingPlanStatus.RESERVED);
     }
 
     @Test

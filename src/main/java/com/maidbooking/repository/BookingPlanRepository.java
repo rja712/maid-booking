@@ -19,7 +19,7 @@ public interface BookingPlanRepository extends JpaRepository<BookingPlan, Long> 
             WHERE plan.maidId = :maidId
               AND visit.status = com.maidbooking.model.enums.BookingVisitStatus.BOOKED
               AND (plan.status IN (com.maidbooking.model.enums.BookingPlanStatus.CONFIRMED, com.maidbooking.model.enums.BookingPlanStatus.PAYMENT_IN_PROGRESS)
-                   OR (plan.status = com.maidbooking.model.enums.BookingPlanStatus.HELD AND plan.holdExpiresAt > :now))
+                   OR (plan.status = com.maidbooking.model.enums.BookingPlanStatus.RESERVED AND plan.holdExpiresAt > :now))
               AND visit.startTime < :endTime
               AND visit.endTime > :startTime
             """)

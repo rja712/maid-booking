@@ -144,7 +144,7 @@ class InboundPaymentServiceTest {
         inboundPaymentService.pay(IDEMPOTENCY_KEY, request);
 
         assertThat(savedPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
-        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.HELD);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.RESERVED);
     }
 
     @Test
@@ -192,7 +192,7 @@ class InboundPaymentServiceTest {
 
         assertThatThrownBy(() -> inboundPaymentService.pay(IDEMPOTENCY_KEY, request))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("booking plan 3 is CONFIRMED, only HELD plans can be paid");
+                .hasMessage("booking plan 3 is CONFIRMED, only RESERVED plans can be paid");
         verifyNoInteractions(processor);
     }
 
@@ -204,7 +204,7 @@ class InboundPaymentServiceTest {
 
         assertThatThrownBy(() -> inboundPaymentService.pay(IDEMPOTENCY_KEY, request))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("booking plan 3 is PAYMENT_IN_PROGRESS, only HELD plans can be paid");
+                .hasMessage("booking plan 3 is PAYMENT_IN_PROGRESS, only RESERVED plans can be paid");
         verifyNoInteractions(processor);
     }
 

@@ -60,9 +60,9 @@ public class InboundPaymentService {
 
                 BookingPlan bookingPlan = findBookingPlan(request.bookingPlanId());
 
-                boolean isHeld = bookingPlan.getStatus() == BookingPlanStatus.HELD;
-                if (!isHeld) {
-                    throw new ConflictException("booking plan " + bookingPlan.getId() + " is " + bookingPlan.getStatus() + ", only HELD plans can be paid");
+                boolean isReserved = bookingPlan.getStatus() == BookingPlanStatus.RESERVED;
+                if (!isReserved) {
+                    throw new ConflictException("booking plan " + bookingPlan.getId() + " is " + bookingPlan.getStatus() + ", only RESERVED plans can be paid");
                 }
 
                 boolean isHoldExpired = bookingPlan.isHoldExpired(LocalDateTime.now());
@@ -99,7 +99,7 @@ public class InboundPaymentService {
                 bookingPlan.setStatus(BookingPlanStatus.CONFIRMED);
             } else {
                 payment.setStatus(PaymentStatus.FAILED);
-                bookingPlan.setStatus(BookingPlanStatus.HELD);
+                bookingPlan.setStatus(BookingPlanStatus.TERMINATED);
             }
 
             return payment;

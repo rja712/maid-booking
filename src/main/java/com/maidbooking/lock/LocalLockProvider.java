@@ -26,8 +26,12 @@ public class LocalLockProvider implements LockProvider {
     @Override
     public void lock(String key) {
         ReentrantLock lock = locks.computeIfAbsent(key, newKey -> new ReentrantLock(true));
-        boolean acquired = tryAcquire(lock);
-        if (!acquired) {
+        try {
+            if (!lock.tryLock(waitTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw new LockBusyException(key + " is busy, please try again");
+            }
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
             throw new LockBusyException(key + " is busy, please try again");
         }
     }
@@ -35,14 +39,5 @@ public class LocalLockProvider implements LockProvider {
     @Override
     public void unlock(String key) {
         locks.get(key).unlock();
-    }
-
-    private boolean tryAcquire(ReentrantLock lock) {
-        try {
-            return lock.tryLock(waitTimeout.toMillis(), TimeUnit.MILLISECONDS);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            return false;
-        }
     }
 }

@@ -108,7 +108,7 @@ class MaidBookingFlowTest {
         bookScheduled(maidId, MONDAY_10_AM, 120)
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").isNumber())
-                .andExpect(jsonPath("$.status").value("HELD"))
+                .andExpect(jsonPath("$.status").value("RESERVED"))
                 .andExpect(jsonPath("$.totalAmount").value(500.0))
                 .andExpect(jsonPath("$.holdExpiresAt").isString())
                 .andExpect(jsonPath("$.visits", hasSize(1)))

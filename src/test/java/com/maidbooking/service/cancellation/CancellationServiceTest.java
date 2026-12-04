@@ -142,11 +142,11 @@ class CancellationServiceTest {
 
     @Test
     void rejectsPlanThatIsNotConfirmed() {
-        givenPlan(BookingPlanStatus.HELD, nextWeekVisit);
+        givenPlan(BookingPlanStatus.RESERVED, nextWeekVisit);
 
         assertThatThrownBy(() -> cancellationService.cancel(wholePlan()))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("booking plan 3 is HELD, only CONFIRMED or TERMINATED plans can be cancelled");
+                .hasMessage("booking plan 3 is RESERVED, only CONFIRMED or TERMINATED plans can be cancelled");
         verify(lockProvider).unlock(LOCK_KEY);
         assertThat(nextWeekVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
     }

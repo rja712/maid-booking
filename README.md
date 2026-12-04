@@ -93,7 +93,7 @@ Three booking types:
 ```
 
 - The response has the plan id, the visit ids, the total amount and `holdExpiresAt`.
-- The plan starts as `HELD`. You have 15 minutes to pay. After that the slot is free again and the plan can not be paid.
+- The plan starts as `RESERVED`. You have 15 minutes to pay. After that the slot is free again and the plan can not be paid.
 - SCHEDULED and RECURRING must start at least 15 minutes from now. For sooner, use INSTANT.
 - If even one visit of a recurring plan clashes, the whole booking is rejected.
 - A recurring plan can have at most 100 visits.
@@ -142,22 +142,22 @@ Refund policy: full refund if you cancel 24 hours or more before the visit, 50% 
 ### Statuses
 
 ```
-Plan:    HELD -> PAYMENT_IN_PROGRESS -> CONFIRMED -> TERMINATED (whole plan cancelled)
+Plan:    RESERVED -> PAYMENT_IN_PROGRESS -> CONFIRMED -> TERMINATED (whole plan cancelled)
 Visit:   BOOKED -> CANCELLED
 Payment: PENDING -> SUCCESS or FAILED
 Refund:  PENDING -> PAYMENT_IN_PROGRESS -> REFUNDED
 ```
 
-There is no EXPIRED status. A HELD plan whose `holdExpiresAt` is past is expired. Booking, search and payment all check that time.
+There is no EXPIRED status. A RESERVED plan whose `holdExpiresAt` is past is expired. Booking, search and payment all check that time.
 
-A failed payment puts the plan back to HELD. A failed refund puts the refund back to PENDING, so the job tries again.
+A failed payment puts the plan back to RESERVED. A failed refund puts the refund back to PENDING, so the job tries again.
 
 ### When is a maid busy
 
 A visit blocks the maid if the visit is BOOKED and its plan is:
 
 - CONFIRMED or PAYMENT_IN_PROGRESS
-- HELD, and the hold time is not over yet
+- RESERVED, and the hold time is not over yet
 
 Booking and search both use this same rule.
 

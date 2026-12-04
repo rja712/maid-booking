@@ -57,7 +57,7 @@ public class BookingPlan {
         this.maidId = request.maidId();
         this.serviceType = request.serviceType();
         this.bookingType = request.bookingType();
-        this.status = BookingPlanStatus.HELD;
+        this.status = BookingPlanStatus.RESERVED;
         this.cronExpression = cronExpression;
         this.startDate = startDate;
         this.endDate = endDate;

@@ -209,7 +209,7 @@ class CancellationFlowTest {
 
         cancel(new CancelBookingRequest(CancellationScope.WHOLE_PLAN, bookingPlanId))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("booking plan " + bookingPlanId + " is HELD, only CONFIRMED or TERMINATED plans can be cancelled"));
+                .andExpect(jsonPath("$.message").value("booking plan " + bookingPlanId + " is RESERVED, only CONFIRMED or TERMINATED plans can be cancelled"));
     }
 
     @Test

@@ -31,7 +31,7 @@ class BookingPlanTest {
         assertThat(bookingPlan.getMaidId()).isEqualTo(7L);
         assertThat(bookingPlan.getServiceType()).isEqualTo(ServiceType.COOKING);
         assertThat(bookingPlan.getBookingType()).isEqualTo(BookingType.RECURRING);
-        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.HELD);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.RESERVED);
         assertThat(bookingPlan.getCronExpression()).isEqualTo("0 0 10 * * *");
         assertThat(bookingPlan.getStartDate()).isEqualTo(MONDAY);
         assertThat(bookingPlan.getEndDate()).isEqualTo(MONDAY.plusDays(1));

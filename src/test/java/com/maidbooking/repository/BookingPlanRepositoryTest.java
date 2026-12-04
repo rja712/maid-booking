@@ -51,21 +51,21 @@ class BookingPlanRepositoryTest {
 
     @Test
     void findsVisitWaitingForPayment() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.RESERVED);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isTrue();
     }
 
     @Test
     void ignoresVisitWaitingForPaymentWhenHoldHasExpired() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, EXPIRED_HOLD);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.RESERVED, EXPIRED_HOLD);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
     }
 
     @Test
     void ignoresVisitWaitingForPaymentWhenHoldExpiresExactlyNow() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, NOW);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.RESERVED, NOW);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
     }
@@ -108,14 +108,14 @@ class BookingPlanRepositoryTest {
 
     @Test
     void expiredPlanNoLongerBlocksTheSlot() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, EXPIRED_HOLD);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.RESERVED, EXPIRED_HOLD);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isFalse();
     }
 
     @Test
     void findsVisitWhosePaymentIsInProgressEvenWhenHoldHasExpired() {
-        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.HELD, EXPIRED_HOLD);
+        saveVisit(maid, MONDAY_10_AM, MONDAY_12_PM, BookingPlanStatus.RESERVED, EXPIRED_HOLD);
         planOfTestMaid().setStatus(BookingPlanStatus.PAYMENT_IN_PROGRESS);
 
         assertThat(overlapExists(maid, MONDAY_10_AM, MONDAY_12_PM)).isTrue();

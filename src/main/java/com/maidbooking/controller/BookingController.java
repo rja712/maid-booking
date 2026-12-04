@@ -22,8 +22,8 @@ public class BookingController {
 
     private final BookingService bookingService;
 
-    @Operation(summary = "Book a maid", description = "Creates a booking plan with one or more visits. The plan is HELD for 15 minutes and must be paid in that time.")
-    @ApiResponse(responseCode = "201", description = "Plan created as HELD, with its visits and holdExpiresAt")
+    @Operation(summary = "Book a maid", description = "Creates a booking plan with one or more visits. The plan is RESERVED for 15 minutes and must be paid in that time.")
+    @ApiResponse(responseCode = "201", description = "Plan created as RESERVED, with its visits and holdExpiresAt")
     @ApiResponse(responseCode = "400", description = "Invalid request, start too soon, bad cron, or a service the maid does not offer", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(responseCode = "404", description = "Maid not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(responseCode = "409", description = "Maid not working at that time, already booked, or busy with another request", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

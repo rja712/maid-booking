@@ -1,7 +1,7 @@
 package com.maidbooking.model.enums;
 
 public enum BookingPlanStatus {
-    HELD,
+    RESERVED,
     PAYMENT_IN_PROGRESS,
     CONFIRMED,
     TERMINATED

@@ -41,10 +41,10 @@ public class AvailabilityFilter implements MaidFilter {
             Predicate endsAfterSlotStarts = builder.greaterThan(visit.get("endTime"), slotStart);
 
             Predicate isPaidOrPaying = plan.get("status").in(BookingPlanStatus.CONFIRMED, BookingPlanStatus.PAYMENT_IN_PROGRESS);
-            Predicate isHeld = builder.equal(plan.get("status"), BookingPlanStatus.HELD);
+            Predicate isReserved = builder.equal(plan.get("status"), BookingPlanStatus.RESERVED);
             Predicate isHoldLive = builder.greaterThan(plan.get("holdExpiresAt"), now);
-            Predicate isHeldAndLive = builder.and(isHeld, isHoldLive);
-            Predicate isPlanActive = builder.or(isPaidOrPaying, isHeldAndLive);
+            Predicate isReservedAndLive = builder.and(isReserved, isHoldLive);
+            Predicate isPlanActive = builder.or(isPaidOrPaying, isReservedAndLive);
 
             busyVisitIds.select(visit.get("id")).where(isThisMaid, isVisitBooked, startsBeforeSlotEnds, endsAfterSlotStarts, isPlanActive);
 

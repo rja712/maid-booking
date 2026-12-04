@@ -21,7 +21,7 @@ public class CancellationController {
 
     private final CancellationService cancellationService;
 
-    @Operation(summary = "Cancel a visit or a whole plan", description = "Cancels visits that have not started. The plan becomes TERMINATED. One refund is saved per cancelled visit and paid later by the refund job.")
+    @Operation(summary = "Cancel a visit or a whole plan", description = "Cancels visits that have not started. WHOLE_PLAN cancels every future visit and the plan becomes TERMINATED. SINGLE_VISIT cancels one visit and the plan stays CONFIRMED. One refund is saved per cancelled visit and paid later by the refund job.")
     @ApiResponse(responseCode = "200", description = "Visits cancelled. Empty list if there was nothing left to cancel.")
     @ApiResponse(responseCode = "400", description = "Missing scope or id", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     @ApiResponse(responseCode = "404", description = "Visit or plan not found", content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
