@@ -203,13 +203,25 @@ class CancellationFlowTest {
     }
 
     @Test
+    void terminatedPlanCannotBeCancelledAgain() throws Exception {
+        long maidId = onboardMaid();
+        JsonNode plan = bookAndPay(recurringWeekdays(maidId));
+        long bookingPlanId = plan.get("id").asLong();
+        cancel(new CancelBookingRequest(CancellationScope.WHOLE_PLAN, bookingPlanId)).andExpect(status().isOk());
+
+        cancel(new CancelBookingRequest(CancellationScope.WHOLE_PLAN, bookingPlanId))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("booking plan " + bookingPlanId + " is TERMINATED, only CONFIRMED plans can be cancelled"));
+    }
+
+    @Test
     void unpaidPlanCannotBeCancelled() throws Exception {
         long maidId = onboardMaid();
         long bookingPlanId = idOf(book(scheduledMonday(maidId)).andReturn().getResponse().getContentAsString());
 
         cancel(new CancelBookingRequest(CancellationScope.WHOLE_PLAN, bookingPlanId))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("booking plan " + bookingPlanId + " is RESERVED, only CONFIRMED or TERMINATED plans can be cancelled"));
+                .andExpect(jsonPath("$.message").value("booking plan " + bookingPlanId + " is RESERVED, only CONFIRMED plans can be cancelled"));
     }
 
     @Test

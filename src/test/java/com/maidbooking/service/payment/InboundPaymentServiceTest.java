@@ -137,14 +137,14 @@ class InboundPaymentServiceTest {
     }
 
     @Test
-    void declinedChargeFailsPaymentAndReopensPlan() {
+    void declinedChargeFailsPaymentAndTerminatesPlan() {
         BookingPlan bookingPlan = planWithVisitsCosting(200);
         givenNewPaymentFor(bookingPlan, DECLINED);
 
         inboundPaymentService.pay(IDEMPOTENCY_KEY, request);
 
         assertThat(savedPayment.getStatus()).isEqualTo(PaymentStatus.FAILED);
-        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.RESERVED);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
     }
 
     @Test

@@ -7,7 +7,9 @@ import com.maidbooking.lock.LockProviderFactory;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.enums.BookingPlanStatus;
+import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.BookingVisitStatus;
+import com.maidbooking.model.enums.CancellationScope;
 import com.maidbooking.model.request.CancelBookingRequest;
 import com.maidbooking.model.response.CancelBookingResponse;
 import com.maidbooking.repository.BookingPlanRepository;
@@ -57,19 +59,28 @@ public class CancellationService {
         }
 
         LocalDateTime now = LocalDateTime.now();
-        List<BookingVisit> cancelableVisits = bookingPlan.getVisits().stream()
+        List<BookingVisit> visitsToCancel = bookingPlan.getVisits().stream()
                 .filter(visit -> visit.getStatus() == BookingVisitStatus.BOOKED)
                 .filter(visit -> visit.getStartTime().isAfter(now))
+                .filter(visit -> request.scope() == CancellationScope.WHOLE_PLAN || visit.getId().equals(request.id()))
                 .toList();
 
-        if (cancelableVisits.isEmpty()) {
-            bookingPlan.setStatus(BookingPlanStatus.TERMINATED);
+        if (visitsToCancel.isEmpty()) {
             return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), List.of(), BigDecimal.ZERO);
         }
 
-        cancelableVisits.forEach(visit -> visit.setStatus(BookingVisitStatus.CANCELLED));
-        BigDecimal refundAmount = refundCreationHelper.createRefunds(bookingPlan, cancelableVisits, now);
-        return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), cancelableVisits.stream().map(BookingVisit::getId).toList(), refundAmount);
+        visitsToCancel.forEach(visit -> visit.setStatus(BookingVisitStatus.CANCELLED));
+
+        boolean isRecurringPlanCancel = request.scope() == CancellationScope.WHOLE_PLAN;
+        boolean isSingleVisitPlanCancel = bookingPlan.getBookingType() == BookingType.INSTANT || bookingPlan.getBookingType() == BookingType.SCHEDULED;
+        if (isRecurringPlanCancel || isSingleVisitPlanCancel) {
+            bookingPlan.setStatus(BookingPlanStatus.TERMINATED);
+        }
+
+        BigDecimal refundAmount = refundCreationHelper.createRefunds(bookingPlan, visitsToCancel, now);
+        List<Long> cancelledVisitIds = visitsToCancel.stream().map(BookingVisit::getId).toList();
+
+        return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), cancelledVisitIds, refundAmount);
     }
 
     private BookingPlan findBookingPlanByBookingPlanId(Long bookingPlanId) {

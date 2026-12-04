@@ -7,6 +7,7 @@ import com.maidbooking.lock.LockProviderFactory;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.enums.BookingPlanStatus;
+import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.BookingVisitStatus;
 import com.maidbooking.model.enums.CancellationScope;
 import com.maidbooking.model.request.CancelBookingRequest;
@@ -108,13 +109,34 @@ class CancellationServiceTest {
     }
 
     @Test
-    void cancellingTheLastUpcomingVisitKeepsThePlanConfirmed() {
+    void cancellingTheLastUpcomingVisitOfARecurringPlanKeepsThePlanConfirmed() {
         twoWeeksVisit.setStatus(BookingVisitStatus.CANCELLED);
         BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
 
         cancellationService.cancel(singleVisit(11L));
 
         assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
+    }
+
+    @Test
+    void singleVisitOfAScheduledPlanTerminatesThePlan() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit);
+        bookingPlan.setBookingType(BookingType.SCHEDULED);
+
+        CancelBookingResponse response = cancellationService.cancel(singleVisit(11L));
+
+        assertThat(response.cancelledVisitIds()).containsExactly(11L);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
+    }
+
+    @Test
+    void singleVisitOfAnInstantPlanTerminatesThePlan() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit);
+        bookingPlan.setBookingType(BookingType.INSTANT);
+
+        cancellationService.cancel(singleVisit(11L));
+
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.TERMINATED);
     }
 
     @Test
@@ -146,7 +168,7 @@ class CancellationServiceTest {
 
         assertThatThrownBy(() -> cancellationService.cancel(wholePlan()))
                 .isInstanceOf(ConflictException.class)
-                .hasMessage("booking plan 3 is RESERVED, only CONFIRMED or TERMINATED plans can be cancelled");
+                .hasMessage("booking plan 3 is RESERVED, only CONFIRMED plans can be cancelled");
         verify(lockProvider).unlock(LOCK_KEY);
         assertThat(nextWeekVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
     }
@@ -164,7 +186,7 @@ class CancellationServiceTest {
     @Test
     void cancellingAnAlreadyCancelledVisitCancelsNothing() {
         nextWeekVisit.setStatus(BookingVisitStatus.CANCELLED);
-        givenPlan(BookingPlanStatus.TERMINATED, nextWeekVisit, twoWeeksVisit);
+        givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
 
         CancelBookingResponse response = cancellationService.cancel(singleVisit(11L));
 
@@ -195,14 +217,26 @@ class CancellationServiceTest {
     }
 
     @Test
-    void anotherVisitOfATerminatedPlanCanStillBeCancelled() {
+    void terminatedPlanCannotBeCancelledAgain() {
         nextWeekVisit.setStatus(BookingVisitStatus.CANCELLED);
         givenPlan(BookingPlanStatus.TERMINATED, nextWeekVisit, twoWeeksVisit);
+
+        assertThatThrownBy(() -> cancellationService.cancel(singleVisit(12L)))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("booking plan 3 is TERMINATED, only CONFIRMED plans can be cancelled");
+        assertThat(twoWeeksVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
+    }
+
+    @Test
+    void singleVisitCancelLeavesOtherFutureVisitsBooked() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, pastVisit, nextWeekVisit, twoWeeksVisit);
 
         CancelBookingResponse response = cancellationService.cancel(singleVisit(12L));
 
         assertThat(response.cancelledVisitIds()).containsExactly(12L);
-        assertThat(twoWeeksVisit.getStatus()).isEqualTo(BookingVisitStatus.CANCELLED);
+        assertThat(nextWeekVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
+        assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
+        verify(refundCreationHelper).createRefunds(eq(bookingPlan), eq(List.of(twoWeeksVisit)), any());
     }
 
     @Test
@@ -219,6 +253,7 @@ class CancellationServiceTest {
         BookingPlan bookingPlan = new BookingPlan();
         bookingPlan.setId(PLAN_ID);
         bookingPlan.setMaidId(1L);
+        bookingPlan.setBookingType(BookingType.RECURRING);
         bookingPlan.setStatus(status);
         bookingPlan.setVisits(List.of(visits));
         lenient().when(bookingPlanRepository.findById(PLAN_ID)).thenReturn(Optional.of(bookingPlan));

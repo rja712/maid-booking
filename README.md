@@ -130,9 +130,11 @@ Three booking types:
 - Only paid plans can be cancelled.
 - Only visits that have not started are cancelled. Past visits stay as they are.
 - WHOLE_PLAN: every future visit is cancelled and the plan becomes `TERMINATED`.
-- SINGLE_VISIT: only that visit is cancelled. The plan stays `CONFIRMED` and its other visits stay booked.
+- SINGLE_VISIT on a RECURRING plan: only that visit is cancelled. The plan stays `CONFIRMED` and its other visits stay booked.
+- SINGLE_VISIT on an INSTANT or SCHEDULED plan: the plan has one visit, so it becomes `TERMINATED`.
+- Only `CONFIRMED` plans can be cancelled. A `TERMINATED` plan gives 409.
 - The cancelled slot is free again right away. Anyone can book it.
-- Cancelling the same visit again is fine. It just cancels nothing.
+- Cancelling the same visit again is fine while the plan is `CONFIRMED`. It just cancels nothing.
 - Refund is not paid in the same call. One refund row is saved per visit, and a background job pays it within a minute.
 
 Refund policy: full refund if you cancel 24 hours or more before the visit, 50% after that.
@@ -142,7 +144,8 @@ Refund policy: full refund if you cancel 24 hours or more before the visit, 50% 
 ### Statuses
 
 ```
-Plan:    RESERVED -> PAYMENT_IN_PROGRESS -> CONFIRMED -> TERMINATED (whole plan cancelled)
+Plan:    RESERVED -> PAYMENT_IN_PROGRESS -> CONFIRMED -> TERMINATED (whole plan cancelled, or the one visit of an INSTANT or SCHEDULED plan)
+         PAYMENT_IN_PROGRESS -> TERMINATED (payment failed)
 Visit:   BOOKED -> CANCELLED
 Payment: PENDING -> SUCCESS or FAILED
 Refund:  PENDING -> PAYMENT_IN_PROGRESS -> REFUNDED
@@ -150,7 +153,7 @@ Refund:  PENDING -> PAYMENT_IN_PROGRESS -> REFUNDED
 
 There is no EXPIRED status. A RESERVED plan whose `holdExpiresAt` is past is expired. Booking, search and payment all check that time.
 
-A failed payment puts the plan back to RESERVED. A failed refund puts the refund back to PENDING, so the job tries again.
+A failed payment ends the plan: it becomes TERMINATED and the slot is free. Book again to retry. A failed refund puts the refund back to PENDING, so the job tries again.
 
 ### When is a maid busy
 
