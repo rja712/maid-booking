@@ -37,5 +37,5 @@ booking:
     full-refund-before: 24h
     job-interval: 1m
   payment:
-    stuck-after: 2m
+    reconcile-only-older-than: 5m
     reconcile-interval: 1m

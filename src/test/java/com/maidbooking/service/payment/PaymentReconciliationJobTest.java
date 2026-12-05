@@ -24,6 +24,7 @@ import java.util.List;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -52,7 +53,7 @@ class PaymentReconciliationJobTest {
 
     @BeforeEach
     void setUp() {
-        ReflectionTestUtils.setField(reconciliationJob, "stuckAfter", Duration.ofMinutes(2));
+        ReflectionTestUtils.setField(reconciliationJob, "reconcileOnlyOlderThan", Duration.ofMinutes(5));
         stuckPayment.setId(12L);
         stuckPayment.setAmount(BigDecimal.valueOf(500));
         stuckPayment.setMethod(PaymentMethod.UPI);
@@ -66,7 +67,7 @@ class PaymentReconciliationJobTest {
     void sendsTheSamePaymentToTheGatewayAgain() {
         when(processor.initiatePayment(any())).thenReturn(PaymentGatewayResponse.unknown());
 
-        reconciliationJob.reconcileStuckPayments();
+        reconciliationJob.reconcilePendingPayments();
 
         verify(processor).initiatePayment(new PaymentGatewayRequest(12L, BigDecimal.valueOf(500)));
     }
@@ -76,7 +77,7 @@ class PaymentReconciliationJobTest {
         PaymentGatewayResponse stillPending = PaymentGatewayResponse.unknown();
         when(processor.initiatePayment(any())).thenReturn(stillPending);
 
-        reconciliationJob.reconcileStuckPayments();
+        reconciliationJob.reconcilePendingPayments();
 
         verify(inboundPaymentService).completeInboundPayment(12L, stillPending);
     }
@@ -87,7 +88,7 @@ class PaymentReconciliationJobTest {
         stuckPayment.setDirection(PaymentDirection.OUTBOUND);
         when(processor.initiatePayment(any())).thenReturn(charged);
 
-        reconciliationJob.reconcileStuckPayments();
+        reconciliationJob.reconcilePendingPayments();
 
         verify(refundPaymentService).completeRefundPayment(12L, charged);
         verify(inboundPaymentService, never()).completeInboundPayment(any(), any());

@@ -231,7 +231,7 @@ class PaymentFlowTest {
         long paymentId = leavePaymentStuck(bookingPlanId);
         upiProcessor.initiatePayment(new PaymentGatewayRequest(paymentId, BigDecimal.valueOf(500)));
 
-        reconciliationJob.reconcileStuckPayments();
+        reconciliationJob.reconcilePendingPayments();
 
         assertThat(paymentStatusOf(paymentId)).isEqualTo(PaymentStatus.SUCCESS);
         assertThat(statusOf(bookingPlanId)).isEqualTo(BookingPlanStatus.CONFIRMED);
@@ -242,10 +242,21 @@ class PaymentFlowTest {
         long bookingPlanId = bookScheduledPlanQuietly();
         long paymentId = leavePaymentStuck(bookingPlanId);
 
-        reconciliationJob.reconcileStuckPayments();
+        reconciliationJob.reconcilePendingPayments();
 
         assertThat(paymentStatusOf(paymentId)).isEqualTo(PaymentStatus.SUCCESS);
         assertThat(statusOf(bookingPlanId)).isEqualTo(BookingPlanStatus.CONFIRMED);
+    }
+
+    @Test
+    void reconcilerSkipsPaymentCreatedInTheLastFiveMinutes() {
+        long bookingPlanId = bookScheduledPlanQuietly();
+        long paymentId = leavePaymentStuck(bookingPlanId);
+        markPaymentAsJustCreated(paymentId);
+
+        reconciliationJob.reconcilePendingPayments();
+
+        assertThat(paymentStatusOf(paymentId)).isEqualTo(PaymentStatus.PENDING);
     }
 
     @Test
@@ -292,6 +303,12 @@ class PaymentFlowTest {
             payment.setCreatedAt(LocalDateTime.now().minusMinutes(10));
             return paymentRepository.save(payment).getId();
         });
+    }
+
+    private void markPaymentAsJustCreated(long paymentId) {
+        Payment payment = paymentRepository.findById(paymentId).orElseThrow();
+        payment.setCreatedAt(LocalDateTime.now());
+        paymentRepository.save(payment);
     }
 
     private PaymentStatus paymentStatusOf(long paymentId) {
