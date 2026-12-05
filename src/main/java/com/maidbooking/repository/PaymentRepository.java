@@ -1,7 +1,7 @@
 package com.maidbooking.repository;
 
 import com.maidbooking.model.entity.Payment;
-import com.maidbooking.model.enums.PaymentDirection;
+import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentStatus;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -15,7 +15,7 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
     Optional<Payment> findByIdempotencyKey(String idempotencyKey);
 
-    Optional<Payment> findByBookingPlanIdAndDirectionAndStatus(Long bookingPlanId, PaymentDirection direction, PaymentStatus status);
+    Optional<Payment> findByBookingPlanIdAndTypeAndStatus(Long bookingPlanId, PaymentType type, PaymentStatus status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Payment> findWithLockById(Long id);

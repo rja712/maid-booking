@@ -1,6 +1,6 @@
 package com.maidbooking.model.entity;
 
-import com.maidbooking.model.enums.PaymentDirection;
+import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentMethod;
 import com.maidbooking.model.enums.PaymentStatus;
 import jakarta.persistence.*;
@@ -33,7 +33,7 @@ public class Payment {
     private PaymentStatus status;
 
     @Enumerated(EnumType.STRING)
-    private PaymentDirection direction;
+    private PaymentType type;
 
     private String idempotencyKey;
 
@@ -46,17 +46,17 @@ public class Payment {
         this.method = method;
         this.amount = bookingPlan.getTotalAmount();
         this.status = PaymentStatus.PENDING;
-        this.direction = PaymentDirection.INBOUND;
+        this.type = PaymentType.BOOKING;
         this.idempotencyKey = idempotencyKey;
         this.createdAt = LocalDateTime.now();
     }
 
-    public Payment(Payment inboundPayment, BigDecimal refundAmount) {
-        this.bookingPlanId = inboundPayment.getBookingPlanId();
-        this.method = inboundPayment.getMethod();
+    public Payment(Payment bookingPayment, BigDecimal refundAmount) {
+        this.bookingPlanId = bookingPayment.getBookingPlanId();
+        this.method = bookingPayment.getMethod();
         this.amount = refundAmount;
         this.status = PaymentStatus.PENDING;
-        this.direction = PaymentDirection.OUTBOUND;
+        this.type = PaymentType.REFUND;
         this.idempotencyKey = "refund-" + UUID.randomUUID();
         this.createdAt = LocalDateTime.now();
     }

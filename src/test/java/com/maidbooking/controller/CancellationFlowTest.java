@@ -10,7 +10,7 @@ import com.maidbooking.model.enums.RefundStatus;
 import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.CancellationScope;
-import com.maidbooking.model.enums.PaymentDirection;
+import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentMethod;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.enums.ServiceType;
@@ -144,7 +144,7 @@ class CancellationFlowTest {
 
         for (Refund refund : refundsOf(bookingPlanId)) {
             Payment refundPayment = paymentRepository.findById(refund.getPaymentId()).orElseThrow();
-            assertThat(refundPayment.getDirection()).isEqualTo(PaymentDirection.OUTBOUND);
+            assertThat(refundPayment.getType()).isEqualTo(PaymentType.REFUND);
             assertThat(refundPayment.getAmount()).isEqualByComparingTo("250");
             assertThat(refundPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
         }

@@ -18,7 +18,7 @@ import com.maidbooking.model.request.MakePaymentRequest;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.service.payment.PaymentReconciliationJob;
-import com.maidbooking.service.payment.InboundPaymentService;
+import com.maidbooking.service.payment.BookingPaymentService;
 import com.maidbooking.service.payment.processor.UpiPaymentProcessor;
 import com.maidbooking.model.response.PaymentGatewayResponse;
 import org.junit.jupiter.api.AfterEach;
@@ -72,7 +72,7 @@ class PaymentFlowTest {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private InboundPaymentService inboundPaymentService;
+    private BookingPaymentService bookingPaymentService;
 
     @Autowired
     private BookingPlanRepository bookingPlanRepository;
@@ -271,7 +271,7 @@ class PaymentFlowTest {
             Callable<Boolean> payment = () -> {
                 startTogether.await();
                 try {
-                    return inboundPaymentService.pay(newKey(), new MakePaymentRequest(bookingPlanId, PaymentMethod.UPI)).status() == PaymentStatus.SUCCESS;
+                    return bookingPaymentService.pay(newKey(), new MakePaymentRequest(bookingPlanId, PaymentMethod.UPI)).status() == PaymentStatus.SUCCESS;
                 } catch (ConflictException exception) {
                     return false;
                 }

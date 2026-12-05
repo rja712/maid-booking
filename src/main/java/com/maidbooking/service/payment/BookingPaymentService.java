@@ -25,7 +25,7 @@ import java.util.Optional;
 
 @Service
 @RequiredArgsConstructor
-public class InboundPaymentService {
+public class BookingPaymentService {
 
     private final PaymentRepository paymentRepository;
     private final BookingPlanRepository bookingPlanRepository;
@@ -41,15 +41,15 @@ public class InboundPaymentService {
             return paymentMapper.toMakePaymentResponse(earlierPayment.get());
         }
 
-        Payment payment = createPendingInboundPayment(idempotencyKey, request);
+        Payment payment = createPendingBookingPayment(idempotencyKey, request);
         PaymentGatewayRequest gatewayRequest = new PaymentGatewayRequest(payment.getId(), payment.getAmount());
         PaymentGatewayResponse paymentGatewayResponse = processorFactory.processorFor(request.method()).initiatePayment(gatewayRequest);
-        Payment completedPayment = completeInboundPayment(payment.getId(), paymentGatewayResponse);
+        Payment completedPayment = completeBookingPayment(payment.getId(), paymentGatewayResponse);
 
         return paymentMapper.toMakePaymentResponse(completedPayment);
     }
 
-    private Payment createPendingInboundPayment(String idempotencyKey, MakePaymentRequest request) {
+    private Payment createPendingBookingPayment(String idempotencyKey, MakePaymentRequest request) {
 
         String lockKey = "maid:" + findBookingPlan(request.bookingPlanId()).getMaidId();
         LockProvider lockProvider = lockProviderFactory.lockProvider();
@@ -78,7 +78,7 @@ public class InboundPaymentService {
         }
     }
 
-    public Payment completeInboundPayment(Long paymentId, PaymentGatewayResponse paymentGatewayResponse) {
+    public Payment completeBookingPayment(Long paymentId, PaymentGatewayResponse paymentGatewayResponse) {
         return transactionTemplate.execute(status -> {
 
             Payment payment = paymentRepository

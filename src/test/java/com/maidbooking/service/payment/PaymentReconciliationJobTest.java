@@ -2,7 +2,7 @@ package com.maidbooking.service.payment;
 
 import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.entity.Payment;
-import com.maidbooking.model.enums.PaymentDirection;
+import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentMethod;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.repository.PaymentRepository;
@@ -38,7 +38,7 @@ class PaymentReconciliationJobTest {
     private PaymentProcessorFactory processorFactory;
 
     @Mock
-    private InboundPaymentService inboundPaymentService;
+    private BookingPaymentService bookingPaymentService;
 
     @Mock
     private RefundPaymentService refundPaymentService;
@@ -58,7 +58,7 @@ class PaymentReconciliationJobTest {
         stuckPayment.setAmount(BigDecimal.valueOf(500));
         stuckPayment.setMethod(PaymentMethod.UPI);
         stuckPayment.setStatus(PaymentStatus.PENDING);
-        stuckPayment.setDirection(PaymentDirection.INBOUND);
+        stuckPayment.setType(PaymentType.BOOKING);
         when(paymentRepository.findByStatusAndCreatedAtBefore(eq(PaymentStatus.PENDING), any())).thenReturn(List.of(stuckPayment));
         when(processorFactory.processorFor(PaymentMethod.UPI)).thenReturn(processor);
     }
@@ -79,18 +79,18 @@ class PaymentReconciliationJobTest {
 
         reconciliationJob.reconcileStuckPayments();
 
-        verify(inboundPaymentService).completeInboundPayment(12L, stillPending);
+        verify(bookingPaymentService).completeBookingPayment(12L, stillPending);
     }
 
     @Test
     void completesAStuckRefundAsARefund() {
         PaymentGatewayResponse charged = new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-1");
-        stuckPayment.setDirection(PaymentDirection.OUTBOUND);
+        stuckPayment.setType(PaymentType.REFUND);
         when(processor.initiatePayment(any())).thenReturn(charged);
 
         reconciliationJob.reconcileStuckPayments();
 
         verify(refundPaymentService).completeRefundPayment(12L, charged);
-        verify(inboundPaymentService, never()).completeInboundPayment(any(), any());
+        verify(bookingPaymentService, never()).completeBookingPayment(any(), any());
     }
 }

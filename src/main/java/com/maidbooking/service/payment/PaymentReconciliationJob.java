@@ -1,7 +1,7 @@
 package com.maidbooking.service.payment;
 
 import com.maidbooking.model.entity.Payment;
-import com.maidbooking.model.enums.PaymentDirection;
+import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.response.PaymentGatewayResponse;
@@ -24,7 +24,7 @@ public class PaymentReconciliationJob {
 
     private final PaymentRepository paymentRepository;
     private final PaymentProcessorFactory processorFactory;
-    private final InboundPaymentService inboundPaymentService;
+    private final BookingPaymentService bookingPaymentService;
     private final RefundPaymentService refundPaymentService;
 
     @Value("${booking.payment.reconcile-only-older-than}")
@@ -43,11 +43,11 @@ public class PaymentReconciliationJob {
                         .processorFor(payment.getMethod())
                         .initiatePayment(gatewayRequest);
 
-                boolean isRefund = payment.getDirection() == PaymentDirection.OUTBOUND;
+                boolean isRefund = payment.getType() == PaymentType.REFUND;
                 if (isRefund) {
                     refundPaymentService.completeRefundPayment(payment.getId(), paymentGatewayResponse);
                 } else {
-                    inboundPaymentService.completeInboundPayment(payment.getId(), paymentGatewayResponse);
+                    bookingPaymentService.completeBookingPayment(payment.getId(), paymentGatewayResponse);
                 }
             } catch (RuntimeException exception) {
                 log.warn("could not reconcile payment {}, will retry on next run", payment.getId(), exception);

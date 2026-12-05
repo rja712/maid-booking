@@ -4,5 +4,5 @@ INSERT INTO booking_plan (customer_id, maid_id, service_type, booking_type, stat
 INSERT INTO booking_visit (booking_plan_id, start_time, end_time, amount, status) VALUES
     (1, TIMESTAMP '2026-12-07 10:00:00', TIMESTAMP '2026-12-07 12:00:00', 500.00, 'BOOKED');
 
-INSERT INTO payment (booking_plan_id, method, amount, status, direction, idempotency_key, gateway_reference, created_at) VALUES
-    (1, 'UPI', 500.00, 'SUCCESS', 'INBOUND', 'seed-payment-1', 'MOCK-seed-1', TIMESTAMP '2026-12-02 10:05:00');
+INSERT INTO payment (booking_plan_id, method, amount, status, type, idempotency_key, gateway_reference, created_at) VALUES
+    (1, 'UPI', 500.00, 'SUCCESS', 'BOOKING', 'seed-payment-1', 'MOCK-seed-1', TIMESTAMP '2026-12-02 10:05:00');

@@ -3,7 +3,7 @@ package com.maidbooking.service.payment;
 import com.maidbooking.exception.NotFoundException;
 import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.entity.Refund;
-import com.maidbooking.model.enums.PaymentDirection;
+import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.enums.RefundStatus;
 import com.maidbooking.model.response.PaymentGatewayResponse;
@@ -32,11 +32,11 @@ public class RefundPaymentService {
                 throw new IllegalStateException("refund " + refundId + " is " + refund.getStatus() + ", only PENDING refunds can be paid");
             }
 
-            Payment inboundPayment = paymentRepository
-                    .findByBookingPlanIdAndDirectionAndStatus(refund.getBookingPlanId(), PaymentDirection.INBOUND, PaymentStatus.SUCCESS)
+            Payment bookingPayment = paymentRepository
+                    .findByBookingPlanIdAndTypeAndStatus(refund.getBookingPlanId(), PaymentType.BOOKING, PaymentStatus.SUCCESS)
                     .orElseThrow(() -> new IllegalStateException("booking plan " + refund.getBookingPlanId() + " has no successful payment to refund"));
 
-            Payment refundPayment = paymentRepository.save(new Payment(inboundPayment, refund.getAmount()));
+            Payment refundPayment = paymentRepository.save(new Payment(bookingPayment, refund.getAmount()));
             refund.setPaymentId(refundPayment.getId());
             refund.setStatus(RefundStatus.PAYMENT_IN_PROGRESS);
 

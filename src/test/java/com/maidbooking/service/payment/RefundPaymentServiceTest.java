@@ -4,7 +4,7 @@ import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.entity.Refund;
-import com.maidbooking.model.enums.PaymentDirection;
+import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentMethod;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.enums.RefundStatus;
@@ -65,12 +65,12 @@ class RefundPaymentServiceTest {
     }
 
     @Test
-    void createsTheRefundPaymentAsOutboundWithTheOriginalMethod() {
-        when(paymentRepository.findByBookingPlanIdAndDirectionAndStatus(PLAN_ID, PaymentDirection.INBOUND, PaymentStatus.SUCCESS)).thenReturn(Optional.of(inboundPayment()));
+    void createsTheRefundPaymentAsRefundTypeWithTheOriginalMethod() {
+        when(paymentRepository.findByBookingPlanIdAndTypeAndStatus(PLAN_ID, PaymentType.BOOKING, PaymentStatus.SUCCESS)).thenReturn(Optional.of(bookingPayment()));
 
         Payment refundPayment = refundPaymentService.createRefundPayment(70L);
 
-        assertThat(refundPayment.getDirection()).isEqualTo(PaymentDirection.OUTBOUND);
+        assertThat(refundPayment.getType()).isEqualTo(PaymentType.REFUND);
         assertThat(refundPayment.getMethod()).isEqualTo(PaymentMethod.CARD);
         assertThat(refundPayment.getAmount()).isEqualByComparingTo("250");
         assertThat(refundPayment.getStatus()).isEqualTo(PaymentStatus.PENDING);
@@ -90,7 +90,7 @@ class RefundPaymentServiceTest {
 
     @Test
     void cannotCreateARefundPaymentWithoutASuccessfulPayment() {
-        when(paymentRepository.findByBookingPlanIdAndDirectionAndStatus(PLAN_ID, PaymentDirection.INBOUND, PaymentStatus.SUCCESS)).thenReturn(Optional.empty());
+        when(paymentRepository.findByBookingPlanIdAndTypeAndStatus(PLAN_ID, PaymentType.BOOKING, PaymentStatus.SUCCESS)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> refundPaymentService.createRefundPayment(70L))
                 .isInstanceOf(IllegalStateException.class)
@@ -145,17 +145,17 @@ class RefundPaymentServiceTest {
         return pendingRefund;
     }
 
-    private Payment inboundPayment() {
+    private Payment bookingPayment() {
         Payment payment = new Payment();
         payment.setBookingPlanId(PLAN_ID);
         payment.setMethod(PaymentMethod.CARD);
-        payment.setDirection(PaymentDirection.INBOUND);
+        payment.setType(PaymentType.BOOKING);
         payment.setStatus(PaymentStatus.SUCCESS);
         return payment;
     }
 
     private Payment pendingRefundPayment() {
-        Payment refundPayment = new Payment(inboundPayment(), BigDecimal.valueOf(250));
+        Payment refundPayment = new Payment(bookingPayment(), BigDecimal.valueOf(250));
         refundPayment.setId(50L);
         return refundPayment;
     }

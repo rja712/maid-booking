@@ -3,7 +3,7 @@ package com.maidbooking.controller;
 import com.maidbooking.model.request.MakePaymentRequest;
 import com.maidbooking.model.response.ErrorResponse;
 import com.maidbooking.model.response.MakePaymentResponse;
-import com.maidbooking.service.payment.InboundPaymentService;
+import com.maidbooking.service.payment.BookingPaymentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -22,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/payments")
 public class PaymentController {
 
-    private final InboundPaymentService inboundPaymentService;
+    private final BookingPaymentService bookingPaymentService;
 
     @Operation(summary = "Pay for a booking plan", description = "Pays the whole plan in one go. Send a unique Idempotency-Key header. The same key again returns the same payment and does not charge twice.")
     @ApiResponse(responseCode = "201", description = "Payment succeeded. Plan is CONFIRMED.")
@@ -35,7 +35,7 @@ public class PaymentController {
     public ResponseEntity<MakePaymentResponse> pay(@Parameter(description = "Unique key for this payment. Send the same key only to retry the same payment.", example = "pay-001") @RequestHeader("Idempotency-Key") String idempotencyKey,
                                                    @Valid @RequestBody MakePaymentRequest request) {
 
-        MakePaymentResponse response = inboundPaymentService.pay(idempotencyKey, request);
+        MakePaymentResponse response = bookingPaymentService.pay(idempotencyKey, request);
 
         HttpStatus httpStatus = switch (response.status()) {
             case SUCCESS -> HttpStatus.CREATED;
