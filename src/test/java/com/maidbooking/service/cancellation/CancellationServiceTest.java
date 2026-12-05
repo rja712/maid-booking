@@ -5,6 +5,7 @@ import com.maidbooking.exception.NotFoundException;
 import com.maidbooking.lock.LockProvider;
 import com.maidbooking.lock.LockProviderFactory;
 import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.BookingType;
@@ -13,6 +14,7 @@ import com.maidbooking.model.enums.CancellationScope;
 import com.maidbooking.model.request.CancelBookingRequest;
 import com.maidbooking.model.response.CancelBookingResponse;
 import com.maidbooking.repository.BookingPlanRepository;
+import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.service.refund.RefundCreationHelper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,6 +51,9 @@ class CancellationServiceTest {
     private BookingPlanRepository bookingPlanRepository;
 
     @Mock
+    private MaidRepository maidRepository;
+
+    @Mock
     private RefundCreationHelper refundCreationHelper;
 
     @Mock
@@ -70,6 +75,7 @@ class CancellationServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(lockProviderFactory.lockProvider()).thenReturn(lockProvider);
+        lenient().when(maidRepository.findWithLockById(any())).thenReturn(Optional.of(new Maid()));
         lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         lenient().when(refundCreationHelper.createRefunds(any(), any(), any())).thenReturn(BigDecimal.valueOf(500));
     }

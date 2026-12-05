@@ -42,7 +42,7 @@ public class BookingService {
 
     private BookingResponse createBookingPlan(BookMaidRequest request) {
 
-        Maid maid = maidRepository.findById(request.maidId())
+        Maid maid = maidRepository.findWithLockById(request.maidId())
                 .orElseThrow(() -> new NotFoundException("maid " + request.maidId() + " not found"));
 
         if (!maid.getServiceTypes().contains(request.serviceType())) {

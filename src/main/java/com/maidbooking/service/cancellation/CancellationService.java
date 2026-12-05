@@ -13,6 +13,7 @@ import com.maidbooking.model.enums.CancellationScope;
 import com.maidbooking.model.request.CancelBookingRequest;
 import com.maidbooking.model.response.CancelBookingResponse;
 import com.maidbooking.repository.BookingPlanRepository;
+import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.service.refund.RefundCreationHelper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import java.util.List;
 public class CancellationService {
 
     private final BookingPlanRepository bookingPlanRepository;
+    private final MaidRepository maidRepository;
     private final RefundCreationHelper refundCreationHelper;
     private final LockProviderFactory lockProviderFactory;
     private final TransactionTemplate transactionTemplate;
@@ -43,14 +45,15 @@ public class CancellationService {
 
         lockProvider.lock(lockKey);
         try {
-            return transactionTemplate.execute(status -> cancel(bookingPlan.getId(), request));
+            return transactionTemplate.execute(status -> cancel(bookingPlan.getMaidId(), bookingPlan.getId(), request));
         } finally {
             lockProvider.unlock(lockKey);
         }
     }
 
-    private CancelBookingResponse cancel(Long bookingPlanId, CancelBookingRequest request) {
+    private CancelBookingResponse cancel(Long maidId, Long bookingPlanId, CancelBookingRequest request) {
 
+        lockMaidRow(maidId);
         BookingPlan bookingPlan = findBookingPlanByBookingPlanId(bookingPlanId);
 
         boolean isCancellable = bookingPlan.getStatus() == BookingPlanStatus.CONFIRMED;
@@ -81,6 +84,12 @@ public class CancellationService {
         List<Long> cancelledVisitIds = visitsToCancel.stream().map(BookingVisit::getId).toList();
 
         return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), cancelledVisitIds, refundAmount);
+    }
+
+    private void lockMaidRow(Long maidId) {
+        maidRepository
+                .findWithLockById(maidId)
+                .orElseThrow(() -> new NotFoundException("maid " + maidId + " not found"));
     }
 
     private BookingPlan findBookingPlanByBookingPlanId(Long bookingPlanId) {

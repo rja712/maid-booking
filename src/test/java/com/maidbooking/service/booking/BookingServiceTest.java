@@ -91,7 +91,7 @@ class BookingServiceTest {
         BookingPlan bookingPlan = newBookingPlan();
         BookingPlan savedBookingPlan = new BookingPlan();
         BookingResponse response = new BookingResponse(10L, BookingPlanStatus.RESERVED, BigDecimal.valueOf(250), CREATED_AT.plusMinutes(15), List.of());
-        when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
+        when(maidRepository.findWithLockById(1L)).thenReturn(Optional.of(maid));
         when(strategyFactory.getStrategy(BookingType.SCHEDULED)).thenReturn(strategy);
         when(strategy.prepareBookingPlan(request, maid)).thenReturn(bookingPlan);
         when(bookingPlanRepository.save(bookingPlan)).thenReturn(savedBookingPlan);
@@ -105,7 +105,7 @@ class BookingServiceTest {
     @Test
     void locksTheMaidBeforeBookingAndUnlocksAfter() {
         Maid maid = maidOffering(ServiceType.CLEANING);
-        when(maidRepository.findById(1L)).thenReturn(Optional.of(maid));
+        when(maidRepository.findWithLockById(1L)).thenReturn(Optional.of(maid));
         when(strategyFactory.getStrategy(BookingType.SCHEDULED)).thenReturn(strategy);
         when(strategy.prepareBookingPlan(request, maid)).thenReturn(newBookingPlan());
 
@@ -120,7 +120,7 @@ class BookingServiceTest {
 
     @Test
     void failsWhenMaidDoesNotExistAndStillUnlocks() {
-        when(maidRepository.findById(1L)).thenReturn(Optional.empty());
+        when(maidRepository.findWithLockById(1L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> bookingService.bookMaid(request))
                 .isInstanceOf(NotFoundException.class)
@@ -131,7 +131,7 @@ class BookingServiceTest {
 
     @Test
     void failsWhenMaidDoesNotOfferTheServiceAndStillUnlocks() {
-        when(maidRepository.findById(1L)).thenReturn(Optional.of(maidOffering(ServiceType.COOKING)));
+        when(maidRepository.findWithLockById(1L)).thenReturn(Optional.of(maidOffering(ServiceType.COOKING)));
 
         assertThatThrownBy(() -> bookingService.bookMaid(request))
                 .isInstanceOf(InvalidRequestException.class)

@@ -14,6 +14,7 @@ import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.response.MakePaymentResponse;
 import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.BookingPlanRepository;
+import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.service.payment.processor.PaymentProcessorFactory;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +30,7 @@ public class BookingPaymentService {
 
     private final PaymentRepository paymentRepository;
     private final BookingPlanRepository bookingPlanRepository;
+    private final MaidRepository maidRepository;
     private final PaymentProcessorFactory processorFactory;
     private final PaymentMapper paymentMapper;
     private final TransactionTemplate transactionTemplate;
@@ -51,13 +53,15 @@ public class BookingPaymentService {
 
     private Payment createPendingBookingPayment(String idempotencyKey, MakePaymentRequest request) {
 
-        String lockKey = "maid:" + findBookingPlan(request.bookingPlanId()).getMaidId();
+        Long maidId = findBookingPlan(request.bookingPlanId()).getMaidId();
+        String lockKey = "maid:" + maidId;
         LockProvider lockProvider = lockProviderFactory.lockProvider();
 
         lockProvider.lock(lockKey);
         try {
             return transactionTemplate.execute(status -> {
 
+                lockMaidRow(maidId);
                 BookingPlan bookingPlan = findBookingPlan(request.bookingPlanId());
 
                 boolean isReserved = bookingPlan.getStatus() == BookingPlanStatus.RESERVED;
@@ -104,6 +108,12 @@ public class BookingPaymentService {
 
             return payment;
         });
+    }
+
+    private void lockMaidRow(Long maidId) {
+        maidRepository
+                .findWithLockById(maidId)
+                .orElseThrow(() -> new NotFoundException("maid " + maidId + " not found"));
     }
 
     private BookingPlan findBookingPlan(Long bookingPlanId) {

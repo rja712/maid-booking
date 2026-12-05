@@ -7,6 +7,7 @@ import com.maidbooking.lock.LockProvider;
 import com.maidbooking.lock.LockProviderFactory;
 import com.maidbooking.mapper.PaymentMapper;
 import com.maidbooking.model.entity.BookingPlan;
+import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.enums.BookingPlanStatus;
@@ -18,6 +19,7 @@ import com.maidbooking.model.request.BookMaidRequest;
 import com.maidbooking.model.request.MakePaymentRequest;
 import com.maidbooking.model.response.MakePaymentResponse;
 import com.maidbooking.repository.BookingPlanRepository;
+import com.maidbooking.repository.MaidRepository;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.service.payment.processor.PaymentProcessor;
 import com.maidbooking.service.payment.processor.PaymentProcessorFactory;
@@ -65,6 +67,9 @@ class BookingPaymentServiceTest {
     private BookingPlanRepository bookingPlanRepository;
 
     @Mock
+    private MaidRepository maidRepository;
+
+    @Mock
     private PaymentProcessorFactory processorFactory;
 
     @Mock
@@ -93,6 +98,7 @@ class BookingPaymentServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(lockProviderFactory.lockProvider()).thenReturn(lockProvider);
+        lenient().when(maidRepository.findWithLockById(any())).thenReturn(Optional.of(new Maid()));
         lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
     }
 
