@@ -53,6 +53,13 @@ public class GlobalExceptionHandler {
                 .body(new ErrorResponse(exception.getMessage()));
     }
 
+    @ExceptionHandler(LockUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleLockUnavailable(LockUnavailableException exception) {
+        return ResponseEntity
+                .status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponse(exception.getMessage()));
+    }
+
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<ErrorResponse> handleRowLockBusy(PessimisticLockingFailureException exception) {
         return ResponseEntity

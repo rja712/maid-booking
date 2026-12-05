@@ -1,9 +1,12 @@
 package com.maidbooking.lock;
 
 import com.maidbooking.exception.LockBusyException;
+import com.maidbooking.exception.LockUnavailableException;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
+import org.redisson.client.RedisException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
@@ -11,6 +14,7 @@ import org.springframework.stereotype.Component;
 import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 
+@Slf4j
 @Component
 @RequiredArgsConstructor
 @ConditionalOnProperty(name = "booking.lock.type", havingValue = "redis")
@@ -36,11 +40,17 @@ public class RedissonLockProvider implements LockProvider {
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             throw new LockBusyException(key + " is busy, please try again");
+        } catch (RedisException exception) {
+            throw new LockUnavailableException("locking is unavailable, please try again later");
         }
     }
 
     @Override
     public void unlock(String key) {
-        redissonClient.getLock(key).unlock();
+        try {
+            redissonClient.getLock(key).unlock();
+        } catch (RedisException exception) {
+            log.warn("failed to release lock {}, it will expire on its own", key, exception);
+        }
     }
 }

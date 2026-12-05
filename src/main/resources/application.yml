@@ -27,7 +27,7 @@ booking:
   recurring:
     max-visits: 100
   lock:
-    type: local
+    type: redis
     wait-timeout: 2s
     redis:
       host: localhost
