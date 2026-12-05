@@ -49,7 +49,7 @@ public class PaymentReconciliationJob {
                 }
 
             } catch (RuntimeException exception) {
-                log.warn("could not reconcile payment {}, will retry on next run", payment.getId(), exception);
+                log.warn("Reconcile failed. paymentId={}", payment.getId(), exception);
             }
         }
     }

@@ -36,7 +36,7 @@ public class RefundProcessingJob {
                 PaymentGatewayResponse paymentGatewayResponse = processorFactory.processorFor(refundPayment.getMethod()).initiatePayment(gatewayRequest);
                 refundPaymentService.completeRefundPayment(refundPayment.getId(), paymentGatewayResponse);
             } catch (RuntimeException exception) {
-                log.warn("could not process refund {}, will retry on next run", refund.getId(), exception);
+                log.warn("Refund processing failed. refundId={}", refund.getId(), exception);
             }
         }
     }

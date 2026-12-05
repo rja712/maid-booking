@@ -1,6 +1,7 @@
 package com.maidbooking.lock;
 
 import com.maidbooking.exception.LockBusyException;
+import com.maidbooking.exception.LockUnavailableException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -32,7 +33,7 @@ public class LocalLockProvider implements LockProvider {
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new LockBusyException(key + " is busy, please try again");
+            throw new LockUnavailableException("Interrupted while acquiring lock: " + key, exception);
         }
     }
 

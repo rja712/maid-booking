@@ -49,8 +49,10 @@ public class RedissonLockProvider implements LockProvider {
     public void unlock(String key) {
         try {
             redissonClient.getLock(key).unlock();
+        } catch (IllegalMonitorStateException exception) {
+            log.warn("Lock not held at unlock. key={}", key, exception);
         } catch (RedisException exception) {
-            log.warn("failed to release lock {}, it will expire on its own", key, exception);
+            log.warn("Redis unreachable at unlock. key={}", key, exception);
         }
     }
 }
