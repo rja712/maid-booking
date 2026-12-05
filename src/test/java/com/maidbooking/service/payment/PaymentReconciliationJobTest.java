@@ -67,7 +67,7 @@ class PaymentReconciliationJobTest {
     void sendsTheSamePaymentToTheGatewayAgain() {
         when(processor.initiatePayment(any())).thenReturn(PaymentGatewayResponse.unknown());
 
-        reconciliationJob.reconcilePendingPayments();
+        reconciliationJob.reconcileStuckPayments();
 
         verify(processor).initiatePayment(new PaymentGatewayRequest(12L, BigDecimal.valueOf(500)));
     }
@@ -77,7 +77,7 @@ class PaymentReconciliationJobTest {
         PaymentGatewayResponse stillPending = PaymentGatewayResponse.unknown();
         when(processor.initiatePayment(any())).thenReturn(stillPending);
 
-        reconciliationJob.reconcilePendingPayments();
+        reconciliationJob.reconcileStuckPayments();
 
         verify(inboundPaymentService).completeInboundPayment(12L, stillPending);
     }
@@ -88,7 +88,7 @@ class PaymentReconciliationJobTest {
         stuckPayment.setDirection(PaymentDirection.OUTBOUND);
         when(processor.initiatePayment(any())).thenReturn(charged);
 
-        reconciliationJob.reconcilePendingPayments();
+        reconciliationJob.reconcileStuckPayments();
 
         verify(refundPaymentService).completeRefundPayment(12L, charged);
         verify(inboundPaymentService, never()).completeInboundPayment(any(), any());

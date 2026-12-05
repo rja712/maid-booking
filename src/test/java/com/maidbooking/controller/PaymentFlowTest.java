@@ -231,7 +231,7 @@ class PaymentFlowTest {
         long paymentId = leavePaymentStuck(bookingPlanId);
         upiProcessor.initiatePayment(new PaymentGatewayRequest(paymentId, BigDecimal.valueOf(500)));
 
-        reconciliationJob.reconcilePendingPayments();
+        reconciliationJob.reconcileStuckPayments();
 
         assertThat(paymentStatusOf(paymentId)).isEqualTo(PaymentStatus.SUCCESS);
         assertThat(statusOf(bookingPlanId)).isEqualTo(BookingPlanStatus.CONFIRMED);
@@ -242,7 +242,7 @@ class PaymentFlowTest {
         long bookingPlanId = bookScheduledPlanQuietly();
         long paymentId = leavePaymentStuck(bookingPlanId);
 
-        reconciliationJob.reconcilePendingPayments();
+        reconciliationJob.reconcileStuckPayments();
 
         assertThat(paymentStatusOf(paymentId)).isEqualTo(PaymentStatus.SUCCESS);
         assertThat(statusOf(bookingPlanId)).isEqualTo(BookingPlanStatus.CONFIRMED);
@@ -254,7 +254,7 @@ class PaymentFlowTest {
         long paymentId = leavePaymentStuck(bookingPlanId);
         markPaymentAsJustCreated(paymentId);
 
-        reconciliationJob.reconcilePendingPayments();
+        reconciliationJob.reconcileStuckPayments();
 
         assertThat(paymentStatusOf(paymentId)).isEqualTo(PaymentStatus.PENDING);
     }
