@@ -43,12 +43,11 @@ public class PaymentReconciliationJob {
                         .processorFor(payment.getMethod())
                         .initiatePayment(gatewayRequest);
 
-                boolean isRefund = payment.getType() == PaymentType.REFUND;
-                if (isRefund) {
-                    refundPaymentService.completeRefundPayment(payment.getId(), paymentGatewayResponse);
-                } else {
-                    bookingPaymentService.completeBookingPayment(payment.getId(), paymentGatewayResponse);
+                switch (payment.getType()){
+                    case REFUND -> refundPaymentService.completeRefundPayment(payment.getId(), paymentGatewayResponse);
+                    case BOOKING -> bookingPaymentService.completeBookingPayment(payment.getId(), paymentGatewayResponse);
                 }
+
             } catch (RuntimeException exception) {
                 log.warn("could not reconcile payment {}, will retry on next run", payment.getId(), exception);
             }
