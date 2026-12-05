@@ -3,6 +3,7 @@ package com.maidbooking.lock;
 import org.redisson.Redisson;
 import org.redisson.api.RedissonClient;
 import org.redisson.config.Config;
+import org.redisson.config.ConstantDelay;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -26,14 +27,24 @@ public class RedissonConfig {
     @Value("${booking.lock.redis.connect-timeout}")
     private Duration connectTimeout;
 
+    @Value("${booking.lock.redis.retry-attempts}")
+    private int retryAttempts;
+
+    @Value("${booking.lock.redis.retry-delay}")
+    private Duration retryDelay;
+
     @Bean(destroyMethod = "shutdown")
     public RedissonClient redissonClient() {
+
+        ConstantDelay retryDelayStrategy = new ConstantDelay(retryDelay);
 
         Config config = new Config();
         config.useSingleServer()
                 .setAddress("redis://" + host + ":" + port)
                 .setTimeout((int) timeout.toMillis())
-                .setConnectTimeout((int) connectTimeout.toMillis());
+                .setConnectTimeout((int) connectTimeout.toMillis())
+                .setRetryAttempts(retryAttempts)
+                .setRetryDelay(retryDelayStrategy);
 
         return Redisson.create(config);
     }

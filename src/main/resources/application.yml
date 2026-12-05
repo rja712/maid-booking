@@ -32,8 +32,11 @@ booking:
     redis:
       host: localhost
       port: 6379
-      timeout: 2s
-      connect-timeout: 2s
+      key-prefix: "maid-booking:lock:"
+      timeout: 300ms
+      connect-timeout: 1s
+      retry-attempts: 1
+      retry-delay: 100ms
   pricing:
     type: standard
     weekend-surcharge-percent: 20

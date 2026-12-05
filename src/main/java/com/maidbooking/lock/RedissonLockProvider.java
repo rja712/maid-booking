@@ -25,6 +25,9 @@ public class RedissonLockProvider implements LockProvider {
     @Value("${booking.lock.wait-timeout}")
     private Duration waitTimeout;
 
+    @Value("${booking.lock.redis.key-prefix}")
+    private String keyPrefix;
+
     @Override
     public LockType getLockType() {
         return LockType.REDIS;
@@ -32,27 +35,32 @@ public class RedissonLockProvider implements LockProvider {
 
     @Override
     public void lock(String key) {
-        RLock lock = redissonClient.getLock(key);
+        String redisKey = keyPrefix + key;
+        RLock lock = redissonClient.getLock(redisKey);
         try {
+            // No lease time: Redisson watchdog holds a 30s TTL and renews it every 10s until unlock.
             if (!lock.tryLock(waitTimeout.toMillis(), TimeUnit.MILLISECONDS)) {
                 throw new LockBusyException(key + " is busy, please try again");
             }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
-            throw new LockBusyException(key + " is busy, please try again");
+            throw new LockUnavailableException("Interrupted while acquiring lock: " + key, exception);
         } catch (RedisException exception) {
-            throw new LockUnavailableException("locking is unavailable, please try again later");
+            throw new LockUnavailableException("locking is unavailable, please try again later", exception);
         }
     }
 
     @Override
     public void unlock(String key) {
         try {
-            redissonClient.getLock(key).unlock();
+            String redisKey = keyPrefix + key;
+            redissonClient.getLock(redisKey).unlock();
         } catch (IllegalMonitorStateException exception) {
             log.warn("Lock not held at unlock. key={}", key, exception);
         } catch (RedisException exception) {
             log.warn("Redis unreachable at unlock. key={}", key, exception);
+        } catch (RuntimeException exception) {
+            log.error("Lock release failed. key={}", key, exception);
         }
     }
 }
