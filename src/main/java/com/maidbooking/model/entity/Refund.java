@@ -5,11 +5,13 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 
 @Entity
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor
@@ -31,6 +33,8 @@ public class Refund {
     private RefundStatus status;
 
     private LocalDateTime createdAt;
+
+    private LocalDateTime queuedAt;
 
     public Refund(BookingPlan bookingPlan, BookingVisit bookingVisit, BigDecimal amount) {
         this.bookingPlanId = bookingPlan.getId();

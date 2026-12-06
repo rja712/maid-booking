@@ -1,7 +1,10 @@
 package com.maidbooking.service.refund;
 
+import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.BookingVisit;
-import com.maidbooking.service.refund.policy.*;
+import com.maidbooking.model.entity.Refund;
+import com.maidbooking.model.enums.RefundStatus;
+import com.maidbooking.service.refund.factory.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -18,31 +21,43 @@ class RefundPolicyTest {
     private static final LocalDateTime MONDAY_10_AM = LocalDateTime.of(2027, 1, 4, 10, 0);
     private static final BookingVisit VISIT = new BookingVisit(MONDAY_10_AM, 60, new BigDecimal("250.00"));
 
+    private final BookingPlan bookingPlan = new BookingPlan();
     private final FullRefundPolicy fullRefundPolicy = new FullRefundPolicy();
     private final TimeBasedRefundPolicy timeBasedRefundPolicy = new TimeBasedRefundPolicy();
 
     {
         ReflectionTestUtils.setField(timeBasedRefundPolicy, "fullRefundBefore", Duration.ofHours(24));
+        bookingPlan.setId(3L);
+        VISIT.setId(11L);
     }
 
     @Test
     void fullPolicyRefundsTheWholeVisitEvenAnHourBefore() {
-        assertThat(fullRefundPolicy.refundFor(VISIT, MONDAY_10_AM.minusHours(1))).isEqualByComparingTo("250.00");
+        assertThat(fullRefundPolicy.refundFor(bookingPlan, VISIT, MONDAY_10_AM.minusHours(1)).getAmount()).isEqualByComparingTo("250.00");
     }
 
     @Test
     void timeBasedPolicyRefundsInFullWhenCancelledMoreThanADayBefore() {
-        assertThat(timeBasedRefundPolicy.refundFor(VISIT, MONDAY_10_AM.minusDays(2))).isEqualByComparingTo("250.00");
+        assertThat(timeBasedRefundPolicy.refundFor(bookingPlan, VISIT, MONDAY_10_AM.minusDays(2)).getAmount()).isEqualByComparingTo("250.00");
     }
 
     @Test
     void timeBasedPolicyRefundsInFullExactlyADayBefore() {
-        assertThat(timeBasedRefundPolicy.refundFor(VISIT, MONDAY_10_AM.minusHours(24))).isEqualByComparingTo("250.00");
+        assertThat(timeBasedRefundPolicy.refundFor(bookingPlan, VISIT, MONDAY_10_AM.minusHours(24)).getAmount()).isEqualByComparingTo("250.00");
     }
 
     @Test
     void timeBasedPolicyRefundsHalfInsideTheLastDay() {
-        assertThat(timeBasedRefundPolicy.refundFor(VISIT, MONDAY_10_AM.minusHours(23))).isEqualByComparingTo("125.00");
+        assertThat(timeBasedRefundPolicy.refundFor(bookingPlan, VISIT, MONDAY_10_AM.minusHours(23)).getAmount()).isEqualByComparingTo("125.00");
+    }
+
+    @Test
+    void policyBuildsAPendingRefundForThePlanAndVisit() {
+        Refund refund = timeBasedRefundPolicy.refundFor(bookingPlan, VISIT, MONDAY_10_AM.minusDays(2));
+
+        assertThat(refund.getBookingPlanId()).isEqualTo(3L);
+        assertThat(refund.getBookingVisitId()).isEqualTo(11L);
+        assertThat(refund.getStatus()).isEqualTo(RefundStatus.PENDING);
     }
 
     @Test

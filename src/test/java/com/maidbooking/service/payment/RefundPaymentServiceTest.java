@@ -8,12 +8,16 @@ import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentMethod;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.enums.RefundStatus;
+import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.repository.RefundRepository;
+import com.maidbooking.service.payment.factory.PaymentProcessor;
+import com.maidbooking.service.payment.factory.PaymentProcessorFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -26,6 +30,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -43,6 +48,12 @@ class RefundPaymentServiceTest {
 
     @Mock
     private RefundRepository refundRepository;
+
+    @Mock
+    private PaymentProcessorFactory processorFactory;
+
+    @Mock
+    private PaymentProcessor processor;
 
     @Mock
     private TransactionTemplate transactionTemplate;
@@ -63,6 +74,31 @@ class RefundPaymentServiceTest {
             payment.setId(50L);
             return payment;
         });
+    }
+
+    @Test
+    void processRefundCreatesSendsAndCompletesTheRefundPayment() {
+        when(paymentRepository.findByBookingPlanIdAndTypeAndStatus(PLAN_ID, PaymentType.BOOKING, PaymentStatus.SUCCESS)).thenReturn(Optional.of(bookingPayment()));
+        when(processorFactory.processorFor(PaymentMethod.CARD)).thenReturn(processor);
+        when(processor.initiatePayment(any())).thenReturn(CHARGED);
+        when(paymentRepository.findWithLockById(50L)).thenAnswer(invocation -> Optional.of(pendingRefundPayment()));
+
+        refundPaymentService.processRefund(70L);
+
+        InOrder order = inOrder(refundRepository, processor);
+        order.verify(refundRepository).updateStatusIfCurrent(70L, RefundStatus.PENDING, RefundStatus.PAYMENT_IN_PROGRESS);
+        order.verify(processor).initiatePayment(new PaymentGatewayRequest(50L, BigDecimal.valueOf(250)));
+        assertThat(refund.getStatus()).isEqualTo(RefundStatus.REFUNDED);
+    }
+
+    @Test
+    void processRefundSkipsARefundAnotherPathAlreadyClaimed() {
+        when(refundRepository.updateStatusIfCurrent(70L, RefundStatus.PENDING, RefundStatus.PAYMENT_IN_PROGRESS)).thenReturn(0);
+
+        refundPaymentService.processRefund(70L);
+
+        verify(processorFactory, never()).processorFor(any());
+        verify(paymentRepository, never()).findWithLockById(any());
     }
 
     @Test

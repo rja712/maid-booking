@@ -135,7 +135,7 @@ Three booking types:
 - Only `CONFIRMED` plans can be cancelled. A `TERMINATED` plan gives 409.
 - The cancelled slot is free again right away. Anyone can book it.
 - Cancelling the same visit again is fine while the plan is `CONFIRMED`. It just cancels nothing.
-- Refund is not paid in the same call. One refund row is saved per visit, and a background job pays it within a minute.
+- Refund is not paid in the same call. One PENDING refund row is saved per visit. The cancel touches only the database. A relay job then queues it, and a subscriber pays it. See "Refund outbox" below.
 
 Refund policy: full refund if you cancel 24 hours or more before the visit, 50% after that.
 
@@ -153,7 +153,7 @@ Refund:  PENDING -> PAYMENT_IN_PROGRESS -> REFUNDED
 
 There is no EXPIRED status. A RESERVED plan whose `holdExpiresAt` is past is expired. Booking, search and payment all check that time.
 
-A failed payment ends the plan: it becomes TERMINATED and the slot is free. Book again to retry. A failed refund puts the refund back to PENDING, so the job tries again.
+A failed payment ends the plan: it becomes TERMINATED and the slot is free. Book again to retry. A failed refund puts the refund back to PENDING, so the relay queues it again after `requeue-after`.
 
 ### When is a maid busy
 
@@ -177,12 +177,31 @@ Booking and search both use this same rule.
 - If the gateway does not answer, the payment stays PENDING. A job calls the gateway's status check every minute until it gets a clear answer. It never sends the payment again.
 - The gateway has two calls: `initiatePayment` (charge) and `checkStatus` (read only). A payment the gateway never saw comes back FAILED, so no money moved.
 
+### Refund outbox
+
+The Refund table is the outbox. There is no separate outbox table.
+
+```
+cancel tx:   save Refund (PENDING, queued_at = null)
+relay job:   find PENDING with queued_at null or old -> publish RefundRequestedEvent(refundId) -> set queued_at
+subscriber:  SpringEventSubscriber (@Async @EventListener) or RabbitEventSubscriber (@RabbitListener)
+handler:     EventHandlerFactory picks by event type name -> RefundRequestedHandler -> processRefund
+process:     claim PENDING -> PAYMENT_IN_PROGRESS -> gateway -> REFUNDED, or back to PENDING
+```
+
+- Package rule: `event` moves messages and never imports a feature. Each feature owns its event record (`model/event`), its producer and its `EventHandler`.
+- Cancel never calls the broker, so a broker outage never fails a cancel.
+- Publish first, then mark. A crash in between only means a duplicate message.
+- A lost message is sent again after `requeue-after`.
+- Every subscriber must be idempotent. The conditional claim makes duplicates harmless.
+- Spring transport: in memory, lost on crash, no JSON. Rabbit transport: durable, shared by all instances, JSON body, retry 3 times, then dropped. The relay covers both.
+
 ### Background jobs
 
 | Job | Every | What it does |
 |---|---|---|
 | PaymentReconciliationJob | 1 min | Checks the gateway status of PENDING payments older than 5 minutes. A payment still PENDING after 30 minutes is logged as an error for a person to check. It stays PENDING. |
-| RefundProcessingJob | 1 min | Pays out PENDING refunds |
+| RefundRelayJob | 10 s | Outbox relay. Publishes one `RefundRequestedEvent` per PENDING refund not queued yet (or queued longer than 5 min ago), then sets `queued_at`. One instance at a time, through the lock provider. |
 
 ### Where to plug in new things
 
@@ -195,6 +214,8 @@ Each of these is an interface or base class with a factory. Add a new class, not
 | Refund policy | `RefundPolicy` | `booking.refund.policy` |
 | Payment method | `PaymentProcessor` | method in request |
 | Lock | `LockProvider` | `booking.lock.type` |
+| Event pub/sub | `EventPublisher` + subscriber | `booking.event.type` |
+| Event handler | `EventHandler<T>` | event type name |
 | Search filter | `MaidFilter` | always on |
 
 ## Config
@@ -211,6 +232,11 @@ All in `application.yml`.
 | booking.pricing.weekend-surcharge-percent | 20 | Extra on Saturday and Sunday |
 | booking.refund.policy | time-based | time-based or full |
 | booking.refund.full-refund-before | 24h | Cancel before this for a full refund |
+| booking.event.type | spring | spring (in-process) or rabbit |
+| booking.event.relay-interval | 10s | How often the refund relay runs |
+| booking.event.requeue-after | 5m | A PENDING refund queued longer ago than this is queued again |
+| booking.event.rabbit.queue | maid-booking.events | One queue for all events; the message type header names the event |
+| spring.rabbitmq.* | localhost:5672 | Connection, prefetch, retry. Only used when type is rabbit |
 | booking.payment.max-pending-age | 30m | A payment still PENDING after this is logged as an error. Nothing is changed; a person must check it |
 | booking.payment.reconcile-only-older-than | 5m | Job leaves younger PENDING payments alone, so it does not race the live payment call |
 
@@ -223,7 +249,7 @@ All in `application.yml`.
 
 ## Do not
 
-- Do not run two instances. The lock lives in memory, so two instances can double book. The refund job can also pay the same refund twice.
+- Do not run two instances. The lock lives in memory, so two instances can double book.
 - Do not keep data you care about in this database. It is wiped on every start.
 - Do not reuse an Idempotency-Key for a different plan. You will just get the old payment back, not a new one.
 - Do not cancel an unpaid plan. Let the hold expire.

@@ -4,7 +4,7 @@ import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.PaymentRepository;
-import com.maidbooking.service.payment.processor.PaymentProcessorFactory;
+import com.maidbooking.service.payment.factory.PaymentProcessorFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,9 +34,11 @@ public class PaymentReconciliationJob {
     @Scheduled(fixedDelayString = "${booking.payment.reconcile-interval}")
     public void reconcileStuckPayments() {
 
-        LocalDateTime now = LocalDateTime.now();
-        LocalDateTime stuckBefore = now.minus(reconcileOnlyOlderThan);
-        LocalDateTime giveUpBefore = now.minus(maxPendingAge);
+        LocalDateTime currentDataTime = LocalDateTime.now();
+
+        LocalDateTime stuckBefore = currentDataTime.minus(reconcileOnlyOlderThan);
+        LocalDateTime giveUpBefore = currentDataTime.minus(maxPendingAge);
+
         List<Payment> stuckPayments = paymentRepository.findByStatusAndCreatedAtBefore(PaymentStatus.PENDING, stuckBefore);
 
         for (Payment payment : stuckPayments) {

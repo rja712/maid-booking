@@ -2,6 +2,9 @@ package com.maidbooking.controller;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.maidbooking.model.event.RefundRequestedEvent;
+import com.maidbooking.event.factory.EventPublisher;
+import com.maidbooking.event.factory.EventPublisherFactory;
 import com.maidbooking.mock.MockPaymentGateway;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.Payment;
@@ -22,7 +25,8 @@ import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.repository.RefundRepository;
 import com.maidbooking.service.cancellation.CancellationService;
-import com.maidbooking.service.refund.RefundProcessingJob;
+import com.maidbooking.service.payment.RefundPaymentService;
+import com.maidbooking.service.refund.RefundRelayJob;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,8 +35,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.DayOfWeek;
@@ -54,11 +61,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:cancellation-flow;DB_CLOSE_DELAY=-1")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:cancellation-flow;DB_CLOSE_DELAY=-1", "booking.event.relay-interval=1h"})
 @AutoConfigureMockMvc
 class CancellationFlowTest {
 
@@ -88,7 +98,19 @@ class CancellationFlowTest {
     private TransactionTemplate transactionTemplate;
 
     @Autowired
-    private RefundProcessingJob refundProcessingJob;
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private RefundRelayJob refundRelayJob;
+
+    @Autowired
+    private RefundPaymentService refundPaymentService;
+
+    @MockitoBean
+    private EventPublisherFactory eventPublisherFactory;
+
+    @MockitoBean
+    private EventPublisher eventPublisher;
 
     private MockedStatic<MockPaymentGateway> mockPaymentGateway;
 
@@ -96,6 +118,7 @@ class CancellationFlowTest {
     void gatewayAlwaysCharges() {
         mockPaymentGateway = mockStatic(MockPaymentGateway.class);
         mockPaymentGateway.when(() -> MockPaymentGateway.initiatePayment(any())).thenAnswer(invocation -> new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-" + UUID.randomUUID()));
+        when(eventPublisherFactory.eventPublisher()).thenReturn(eventPublisher);
     }
 
     @AfterEach
@@ -129,7 +152,7 @@ class CancellationFlowTest {
     }
 
     @Test
-    void savesOneRefundPerVisitAndTheJobPaysThemOutLater() throws Exception {
+    void savesOneRefundPerVisitAndProcessingPaysThemOut() throws Exception {
         long maidId = onboardMaid();
         JsonNode plan = bookAndPay(recurringWeekdays(maidId));
         long bookingPlanId = plan.get("id").asLong();
@@ -139,8 +162,11 @@ class CancellationFlowTest {
         assertThat(refundsOf(bookingPlanId)).hasSize(5);
         assertThat(refundsOf(bookingPlanId)).extracting(Refund::getStatus).containsOnly(RefundStatus.PENDING);
         assertThat(refundsOf(bookingPlanId)).extracting(Refund::getBookingVisitId).doesNotHaveDuplicates();
+        assertThat(refundsOf(bookingPlanId)).extracting(Refund::getQueuedAt).containsOnlyNulls();
 
-        refundProcessingJob.processPendingRefunds();
+        for (Refund refund : refundsOf(bookingPlanId)) {
+            refundPaymentService.processRefund(refund.getId());
+        }
 
         for (Refund refund : refundsOf(bookingPlanId)) {
             Payment refundPayment = paymentRepository.findById(refund.getPaymentId()).orElseThrow();
@@ -149,6 +175,44 @@ class CancellationFlowTest {
             assertThat(refundPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
         }
         assertThat(refundsOf(bookingPlanId)).extracting(Refund::getStatus).containsOnly(RefundStatus.REFUNDED);
+    }
+
+    @Test
+    void claimingARefundLoadedBeforeTheRelayMarkKeepsTheMark() throws Exception {
+        long maidId = onboardMaid();
+        JsonNode plan = bookAndPay(recurringWeekdays(maidId));
+        long bookingPlanId = plan.get("id").asLong();
+        cancel(new CancelBookingRequest(CancellationScope.SINGLE_VISIT, plan.get("visits").get(0).get("id").asLong())).andExpect(status().isOk());
+        Long refundId = refundsOf(bookingPlanId).get(0).getId();
+        TransactionTemplate relayTransaction = new TransactionTemplate(transactionManager);
+        relayTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        transactionTemplate.executeWithoutResult(status -> {
+            Refund loadedRefund = refundRepository.findById(refundId).orElseThrow();
+            relayTransaction.executeWithoutResult(relayStatus -> refundRepository.markQueued(refundId, LocalDateTime.now()));
+            loadedRefund.setStatus(RefundStatus.PAYMENT_IN_PROGRESS);
+        });
+
+        Refund savedRefund = refundRepository.findById(refundId).orElseThrow();
+        assertThat(savedRefund.getStatus()).isEqualTo(RefundStatus.PAYMENT_IN_PROGRESS);
+        assertThat(savedRefund.getQueuedAt()).isNotNull();
+    }
+
+    @Test
+    void relayQueuesEachPendingRefundOnceAndMarksIt() throws Exception {
+        long maidId = onboardMaid();
+        JsonNode plan = bookAndPay(recurringWeekdays(maidId));
+        long bookingPlanId = plan.get("id").asLong();
+        cancel(new CancelBookingRequest(CancellationScope.WHOLE_PLAN, bookingPlanId)).andExpect(status().isOk());
+
+        refundRelayJob.relayPendingRefunds();
+        refundRelayJob.relayPendingRefunds();
+
+        for (Refund refund : refundsOf(bookingPlanId)) {
+            verify(eventPublisher, times(1)).publish(new RefundRequestedEvent(refund.getId()));
+            assertThat(refund.getQueuedAt()).isNotNull();
+            assertThat(refund.getStatus()).isEqualTo(RefundStatus.PENDING);
+        }
     }
 
     @Test

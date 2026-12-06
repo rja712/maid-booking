@@ -6,9 +6,11 @@ import com.maidbooking.model.entity.Refund;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.RefundStatus;
+import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.repository.RefundRepository;
+import com.maidbooking.service.payment.factory.PaymentProcessorFactory;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -23,7 +25,25 @@ public class RefundPaymentService {
 
     private final PaymentRepository paymentRepository;
     private final RefundRepository refundRepository;
+    private final PaymentProcessorFactory processorFactory;
     private final TransactionTemplate transactionTemplate;
+
+    public void processRefund(Long refundId) {
+
+        Optional<Payment> createdRefundPayment = createRefundPayment(refundId);
+        if (createdRefundPayment.isEmpty()) {
+            return;
+        }
+
+        Payment refundPayment = createdRefundPayment.get();
+        PaymentGatewayRequest gatewayRequest = new PaymentGatewayRequest(refundPayment.getId(), refundPayment.getAmount());
+
+        PaymentGatewayResponse paymentGatewayResponse = processorFactory
+                .processorFor(refundPayment.getMethod())
+                .initiatePayment(gatewayRequest);
+
+        completeRefundPayment(refundPayment.getId(), paymentGatewayResponse);
+    }
 
     public Optional<Payment> createRefundPayment(Long refundId) {
         return transactionTemplate.execute(status -> {

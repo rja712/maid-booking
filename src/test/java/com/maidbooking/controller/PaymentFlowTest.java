@@ -19,7 +19,7 @@ import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.service.payment.PaymentReconciliationJob;
 import com.maidbooking.service.payment.BookingPaymentService;
-import com.maidbooking.service.payment.processor.UpiPaymentProcessor;
+import com.maidbooking.service.payment.factory.UpiPaymentProcessor;
 import com.maidbooking.model.response.PaymentGatewayResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,5 +1,7 @@
 package com.maidbooking.lock;
 
+import com.maidbooking.lock.factory.LockProviderFactory;
+import com.maidbooking.lock.factory.LockType;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
 

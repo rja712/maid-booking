@@ -2,27 +2,33 @@ package com.maidbooking.service.cancellation;
 
 import com.maidbooking.exception.ConflictException;
 import com.maidbooking.exception.NotFoundException;
-import com.maidbooking.lock.LockProvider;
-import com.maidbooking.lock.LockProviderFactory;
+import com.maidbooking.lock.factory.LockProvider;
+import com.maidbooking.lock.factory.LockProviderFactory;
 import com.maidbooking.model.entity.BookingPlan;
 import com.maidbooking.model.entity.Maid;
 import com.maidbooking.model.entity.BookingVisit;
+import com.maidbooking.model.entity.Refund;
 import com.maidbooking.model.enums.BookingPlanStatus;
 import com.maidbooking.model.enums.BookingType;
 import com.maidbooking.model.enums.BookingVisitStatus;
 import com.maidbooking.model.enums.CancellationScope;
+import com.maidbooking.model.enums.RefundStatus;
 import com.maidbooking.model.request.CancelBookingRequest;
 import com.maidbooking.model.response.CancelBookingResponse;
 import com.maidbooking.repository.BookingPlanRepository;
 import com.maidbooking.repository.MaidRepository;
-import com.maidbooking.service.refund.RefundCreationHelper;
+import com.maidbooking.repository.RefundRepository;
+import com.maidbooking.service.refund.factory.RefundPolicy;
+import com.maidbooking.service.refund.factory.RefundPolicyFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.stubbing.Answer;
 import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -35,8 +41,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -54,7 +62,14 @@ class CancellationServiceTest {
     private MaidRepository maidRepository;
 
     @Mock
-    private RefundCreationHelper refundCreationHelper;
+    private RefundRepository refundRepository;
+
+    @Mock
+    private RefundPolicyFactory refundPolicyFactory;
+
+    @Mock
+    private RefundPolicy refundPolicy;
+
 
     @Mock
     private LockProviderFactory lockProviderFactory;
@@ -77,7 +92,16 @@ class CancellationServiceTest {
         lenient().when(lockProviderFactory.lockProvider()).thenReturn(lockProvider);
         lenient().when(maidRepository.findWithLockById(any())).thenReturn(Optional.of(new Maid()));
         lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
-        lenient().when(refundCreationHelper.createRefunds(any(), any(), any())).thenReturn(BigDecimal.valueOf(500));
+        lenient().when(refundPolicyFactory.refundPolicy()).thenReturn(refundPolicy);
+        lenient().when(refundPolicy.refundFor(any(), any(), any())).thenAnswer(refundOf(BigDecimal.valueOf(250)));
+        lenient().when(refundRepository.saveAll(any())).thenAnswer(invocation -> {
+            List<Refund> refunds = invocation.getArgument(0);
+            long nextId = 70L;
+            for (Refund refund : refunds) {
+                refund.setId(nextId++);
+            }
+            return refunds;
+        });
     }
 
     @Test
@@ -146,14 +170,38 @@ class CancellationServiceTest {
     }
 
     @Test
-    void refundsTheCancelledVisitsThroughTheHelper() {
-        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, pastVisit, nextWeekVisit, twoWeeksVisit);
+    void savesOnePendingRefundPerCancelledVisitAndReturnsTheTotal() {
+        givenPlan(BookingPlanStatus.CONFIRMED, pastVisit, nextWeekVisit, twoWeeksVisit);
 
         CancelBookingResponse response = cancellationService.cancel(wholePlan());
 
-        verify(refundCreationHelper).createRefunds(eq(bookingPlan), eq(List.of(nextWeekVisit, twoWeeksVisit)), any());
+        assertThat(savedRefunds()).extracting(Refund::getBookingVisitId).containsExactly(11L, 12L);
+        assertThat(savedRefunds()).extracting(Refund::getBookingPlanId).containsOnly(PLAN_ID);
+        assertThat(savedRefunds()).extracting(Refund::getStatus).containsOnly(RefundStatus.PENDING);
         assertThat(response.refundAmount()).isEqualByComparingTo("500");
         assertThat(response.bookingPlanId()).isEqualTo(PLAN_ID);
+    }
+
+    @Test
+    void skipsVisitsWithNothingToRefund() {
+        givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
+        doAnswer(refundOf(BigDecimal.ZERO)).when(refundPolicy).refundFor(any(), eq(nextWeekVisit), any());
+
+        CancelBookingResponse response = cancellationService.cancel(wholePlan());
+
+        assertThat(savedRefunds()).extracting(Refund::getBookingVisitId).containsExactly(12L);
+        assertThat(response.refundAmount()).isEqualByComparingTo("250");
+    }
+
+    @Test
+    void nothingToRefundSavesNoRefund() {
+        givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit);
+        doAnswer(refundOf(BigDecimal.ZERO)).when(refundPolicy).refundFor(any(), any(), any());
+
+        CancelBookingResponse response = cancellationService.cancel(wholePlan());
+
+        assertThat(response.refundAmount()).isEqualByComparingTo("0");
+        verify(refundRepository, never()).saveAll(any());
     }
 
     @Test
@@ -162,9 +210,10 @@ class CancellationServiceTest {
 
         cancellationService.cancel(wholePlan());
 
-        InOrder order = inOrder(lockProvider, refundCreationHelper);
+        InOrder order = inOrder(lockProvider, maidRepository, refundRepository);
         order.verify(lockProvider).lock(LOCK_KEY);
-        order.verify(refundCreationHelper).createRefunds(any(), any(), any());
+        order.verify(maidRepository).findWithLockById(1L);
+        order.verify(refundRepository).saveAll(any());
         order.verify(lockProvider).unlock(LOCK_KEY);
     }
 
@@ -198,7 +247,7 @@ class CancellationServiceTest {
 
         assertThat(response.cancelledVisitIds()).isEmpty();
         assertThat(response.refundAmount()).isEqualByComparingTo("0");
-        verifyNoInteractions(refundCreationHelper);
+        verifyNoInteractions(refundRepository);
     }
 
     @Test
@@ -209,7 +258,7 @@ class CancellationServiceTest {
 
         assertThat(response.cancelledVisitIds()).isEmpty();
         assertThat(pastVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
-        verifyNoInteractions(refundCreationHelper);
+        verifyNoInteractions(refundRepository);
     }
 
     @Test
@@ -242,7 +291,7 @@ class CancellationServiceTest {
         assertThat(response.cancelledVisitIds()).containsExactly(12L);
         assertThat(nextWeekVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
         assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
-        verify(refundCreationHelper).createRefunds(eq(bookingPlan), eq(List.of(twoWeeksVisit)), any());
+        assertThat(savedRefunds()).extracting(Refund::getBookingVisitId).containsExactly(12L);
     }
 
     @Test
@@ -253,6 +302,17 @@ class CancellationServiceTest {
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("booking plan 3 not found");
         verifyNoInteractions(lockProvider);
+    }
+
+    private static Answer<Refund> refundOf(BigDecimal amount) {
+        return invocation -> new Refund(invocation.getArgument(0), invocation.getArgument(1), amount);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Refund> savedRefunds() {
+        ArgumentCaptor<List<Refund>> savedRefunds = ArgumentCaptor.forClass(List.class);
+        verify(refundRepository).saveAll(savedRefunds.capture());
+        return savedRefunds.getValue();
     }
 
     private BookingPlan givenPlan(BookingPlanStatus status, BookingVisit... visits) {

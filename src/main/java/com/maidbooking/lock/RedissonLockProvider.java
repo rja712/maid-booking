@@ -2,6 +2,8 @@ package com.maidbooking.lock;
 
 import com.maidbooking.exception.LockBusyException;
 import com.maidbooking.exception.LockUnavailableException;
+import com.maidbooking.lock.factory.LockProvider;
+import com.maidbooking.lock.factory.LockType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.redisson.api.RLock;
