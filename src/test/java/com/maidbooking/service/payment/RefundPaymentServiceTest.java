@@ -56,6 +56,7 @@ class RefundPaymentServiceTest {
     void setUp() {
         lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         lenient().when(refundRepository.findById(70L)).thenReturn(Optional.of(refund));
+        lenient().when(refundRepository.updateStatusIfCurrent(70L, RefundStatus.PENDING, RefundStatus.PAYMENT_IN_PROGRESS)).thenReturn(1);
         lenient().when(refundRepository.findByPaymentId(50L)).thenReturn(Optional.of(refund));
         lenient().when(paymentRepository.save(any())).thenAnswer(invocation -> {
             Payment payment = invocation.getArgument(0);
@@ -80,11 +81,11 @@ class RefundPaymentServiceTest {
 
     @Test
     void cannotPayARefundThatIsNotPending() {
-        refund.setStatus(RefundStatus.PAYMENT_IN_PROGRESS);
+        when(refundRepository.updateStatusIfCurrent(70L, RefundStatus.PENDING, RefundStatus.PAYMENT_IN_PROGRESS)).thenReturn(0);
 
         assertThatThrownBy(() -> refundPaymentService.createRefundPayment(70L))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessage("refund 70 is PAYMENT_IN_PROGRESS, only PENDING refunds can be paid");
+                .hasMessage("refund 70 is not PENDING, only PENDING refunds can be paid");
         verify(paymentRepository, never()).save(any());
     }
 

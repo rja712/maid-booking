@@ -27,9 +27,10 @@ public class RefundPaymentService {
             Refund refund = refundRepository.findById(refundId)
                     .orElseThrow(() -> new NotFoundException("refund " + refundId + " not found"));
 
-            boolean isPending = refund.getStatus() == RefundStatus.PENDING;
-            if (!isPending) {
-                throw new IllegalStateException("refund " + refundId + " is " + refund.getStatus() + ", only PENDING refunds can be paid");
+            int claimedRows = refundRepository.updateStatusIfCurrent(refundId, RefundStatus.PENDING, RefundStatus.PAYMENT_IN_PROGRESS);
+
+            if (claimedRows == 0) {
+                throw new IllegalStateException("refund " + refundId + " is not PENDING, only PENDING refunds can be paid");
             }
 
             Payment bookingPayment = paymentRepository
