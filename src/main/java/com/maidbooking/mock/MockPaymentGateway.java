@@ -27,6 +27,36 @@ public class MockPaymentGateway {
         return response;
     }
 
+    public static PaymentGatewayResponse checkStatus(Long paymentId) {
+
+        PaymentGatewayResponse savedResponse = savedResponses.get(paymentId);
+
+        boolean isUnknownPayment = savedResponse == null;
+        if (isUnknownPayment) {
+            return new PaymentGatewayResponse(PaymentStatus.FAILED, null);
+        }
+
+        boolean isStillPending = savedResponse.status() == PaymentStatus.PENDING;
+        if (!isStillPending) {
+            return savedResponse;
+        }
+
+        PaymentGatewayResponse settledResponse = settledResponse();
+        savedResponses.put(paymentId, settledResponse);
+        return settledResponse;
+    }
+
+    private static PaymentGatewayResponse settledResponse() {
+
+        int roll = ThreadLocalRandom.current().nextInt(9);
+
+        if (roll < 8) {
+            return new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-" + UUID.randomUUID());
+        }
+
+        return new PaymentGatewayResponse(PaymentStatus.FAILED, null);
+    }
+
     private static PaymentGatewayResponse randomResponse() {
 
         int roll = ThreadLocalRandom.current().nextInt(10);

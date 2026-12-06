@@ -95,6 +95,7 @@ class PaymentFlowTest {
     void gatewayAlwaysCharges() {
         mockPaymentGateway = mockStatic(MockPaymentGateway.class);
         mockPaymentGateway.when(() -> MockPaymentGateway.initiatePayment(any())).thenAnswer(invocation -> new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-" + UUID.randomUUID()));
+        mockPaymentGateway.when(() -> MockPaymentGateway.checkStatus(any())).thenAnswer(invocation -> new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-" + UUID.randomUUID()));
     }
 
     @AfterEach
@@ -238,7 +239,7 @@ class PaymentFlowTest {
     }
 
     @Test
-    void reconcilerAsksTheGatewayAgainAndConfirmsTheStuckPayment() {
+    void reconcilerChecksTheGatewayStatusAndConfirmsTheStuckPayment() {
         long bookingPlanId = bookScheduledPlanQuietly();
         long paymentId = leavePaymentStuck(bookingPlanId);
 

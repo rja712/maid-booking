@@ -3,7 +3,6 @@ package com.maidbooking.service.payment;
 import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentStatus;
-import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.service.payment.processor.PaymentProcessorFactory;
@@ -38,10 +37,9 @@ public class PaymentReconciliationJob {
 
         for (Payment payment : stuckPayments) {
             try {
-                PaymentGatewayRequest gatewayRequest = new PaymentGatewayRequest(payment.getId(), payment.getAmount());
                 PaymentGatewayResponse paymentGatewayResponse = processorFactory
                         .processorFor(payment.getMethod())
-                        .initiatePayment(gatewayRequest);
+                        .checkStatus(payment.getId());
 
                 switch (payment.getType()){
                     case REFUND -> refundPaymentService.completeRefundPayment(payment.getId(), paymentGatewayResponse);

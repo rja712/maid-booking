@@ -1,6 +1,5 @@
 package com.maidbooking.service.payment;
 
-import com.maidbooking.model.request.PaymentGatewayRequest;
 import com.maidbooking.model.entity.Payment;
 import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentMethod;
@@ -64,18 +63,19 @@ class PaymentReconciliationJobTest {
     }
 
     @Test
-    void sendsTheSamePaymentToTheGatewayAgain() {
-        when(processor.initiatePayment(any())).thenReturn(PaymentGatewayResponse.unknown());
+    void asksTheGatewayForTheStatusInsteadOfPayingAgain() {
+        when(processor.checkStatus(12L)).thenReturn(PaymentGatewayResponse.unknown());
 
         reconciliationJob.reconcileStuckPayments();
 
-        verify(processor).initiatePayment(new PaymentGatewayRequest(12L, BigDecimal.valueOf(500)));
+        verify(processor).checkStatus(12L);
+        verify(processor, never()).initiatePayment(any());
     }
 
     @Test
     void passesTheGatewayAnswerOnEvenWhenItIsStillPending() {
         PaymentGatewayResponse stillPending = PaymentGatewayResponse.unknown();
-        when(processor.initiatePayment(any())).thenReturn(stillPending);
+        when(processor.checkStatus(12L)).thenReturn(stillPending);
 
         reconciliationJob.reconcileStuckPayments();
 
@@ -86,7 +86,7 @@ class PaymentReconciliationJobTest {
     void completesAStuckRefundAsARefund() {
         PaymentGatewayResponse charged = new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-1");
         stuckPayment.setType(PaymentType.REFUND);
-        when(processor.initiatePayment(any())).thenReturn(charged);
+        when(processor.checkStatus(12L)).thenReturn(charged);
 
         reconciliationJob.reconcileStuckPayments();
 

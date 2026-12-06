@@ -18,4 +18,9 @@ public class WalletPaymentProcessor extends PaymentProcessor {
     public PaymentGatewayResponse initiatePayment(PaymentGatewayRequest request) {
         return MockPaymentGateway.initiatePayment(request);
     }
+
+    @Override
+    public PaymentGatewayResponse checkStatus(Long paymentId) {
+        return MockPaymentGateway.checkStatus(paymentId);
+    }
 }

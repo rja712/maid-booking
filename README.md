@@ -174,13 +174,14 @@ Booking and search both use this same rule.
 
 - We save the payment as PENDING first, then call the gateway, then update it. So we never charge without a record.
 - The payment id is sent to the gateway as its idempotency key. Asking again never charges twice.
-- If the gateway does not answer, the payment stays PENDING. A job asks the gateway again every minute until it gets a clear answer.
+- If the gateway does not answer, the payment stays PENDING. A job calls the gateway's status check every minute until it gets a clear answer. It never sends the payment again.
+- The gateway has two calls: `initiatePayment` (charge) and `checkStatus` (read only). A payment the gateway never saw comes back FAILED, so no money moved.
 
 ### Background jobs
 
 | Job | Every | What it does |
 |---|---|---|
-| PaymentReconciliationJob | 1 min | Retries PENDING payments older than 5 minutes. |
+| PaymentReconciliationJob | 1 min | Checks the gateway status of PENDING payments older than 5 minutes. |
 | RefundProcessingJob | 1 min | Pays out PENDING refunds |
 
 ### Where to plug in new things
