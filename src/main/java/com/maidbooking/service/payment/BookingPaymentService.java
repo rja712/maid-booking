@@ -43,15 +43,25 @@ public class BookingPaymentService {
             return paymentMapper.toMakePaymentResponse(earlierPayment.get());
         }
 
-        Payment payment = createPendingBookingPayment(idempotencyKey, request);
+        PaymentWrapper pendingPayment = createPendingBookingPayment(idempotencyKey, request);
+        Payment payment = pendingPayment.payment();
+
+        if (!pendingPayment.isNewlyCreated()) {
+            return paymentMapper.toMakePaymentResponse(payment);
+        }
+
         PaymentGatewayRequest gatewayRequest = new PaymentGatewayRequest(payment.getId(), payment.getAmount());
-        PaymentGatewayResponse paymentGatewayResponse = processorFactory.processorFor(request.method()).initiatePayment(gatewayRequest);
+
+        PaymentGatewayResponse paymentGatewayResponse = processorFactory
+                .processorFor(request.method())
+                .initiatePayment(gatewayRequest);
+
         Payment completedPayment = completeBookingPayment(payment.getId(), paymentGatewayResponse);
 
         return paymentMapper.toMakePaymentResponse(completedPayment);
     }
 
-    private Payment createPendingBookingPayment(String idempotencyKey, MakePaymentRequest request) {
+    private PaymentWrapper createPendingBookingPayment(String idempotencyKey, MakePaymentRequest request) {
 
         Long maidId = findBookingPlan(request.bookingPlanId()).getMaidId();
         String lockKey = "maid:" + maidId;
@@ -62,6 +72,12 @@ public class BookingPaymentService {
             return transactionTemplate.execute(status -> {
 
                 lockMaidRow(maidId);
+
+                Optional<Payment> earlierPayment = paymentRepository.findByIdempotencyKey(idempotencyKey);
+                if (earlierPayment.isPresent()) {
+                    return new PaymentWrapper(earlierPayment.get(), false);
+                }
+
                 BookingPlan bookingPlan = findBookingPlan(request.bookingPlanId());
 
                 boolean isReserved = bookingPlan.getStatus() == BookingPlanStatus.RESERVED;
@@ -75,7 +91,9 @@ public class BookingPaymentService {
                 }
 
                 bookingPlan.setStatus(BookingPlanStatus.PAYMENT_IN_PROGRESS);
-                return paymentRepository.save(new Payment(bookingPlan, request.method(), idempotencyKey));
+                Payment payment = paymentRepository.save(new Payment(bookingPlan, request.method(), idempotencyKey));
+
+                return new PaymentWrapper(payment, true);
             });
         } finally {
             lockProvider.unlock(lockKey);
@@ -120,5 +138,8 @@ public class BookingPaymentService {
         return bookingPlanRepository
                 .findById(bookingPlanId)
                 .orElseThrow(() -> new NotFoundException("booking plan " + bookingPlanId + " not found"));
+    }
+
+    private record PaymentWrapper(Payment payment, boolean isNewlyCreated) {
     }
 }

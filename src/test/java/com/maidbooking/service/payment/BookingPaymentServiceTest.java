@@ -117,6 +117,23 @@ class BookingPaymentServiceTest {
     }
 
     @Test
+    void sameKeyArrivingWhileAnotherPayIsRunningReturnsThatPaymentWithoutCharging() {
+        Payment earlierPayment = new Payment();
+        earlierPayment.setId(12L);
+        earlierPayment.setStatus(PaymentStatus.PENDING);
+        when(paymentRepository.findByIdempotencyKey(IDEMPOTENCY_KEY)).thenReturn(Optional.empty(), Optional.of(earlierPayment));
+        when(bookingPlanRepository.findById(3L)).thenReturn(Optional.of(planWithVisitsCosting(200, 300)));
+        when(paymentMapper.toMakePaymentResponse(earlierPayment)).thenReturn(response);
+
+        MakePaymentResponse result = bookingPaymentService.pay(IDEMPOTENCY_KEY, request);
+
+        assertThat(result).isSameAs(response);
+        verify(paymentRepository, never()).save(any());
+        verifyNoInteractions(processorFactory);
+        verify(lockProvider).unlock("maid:1");
+    }
+
+    @Test
     void reservedPaymentHoldsKeyAmountAndMethod() {
         BookingPlan bookingPlan = planWithVisitsCosting(200, 300);
         givenNewPaymentFor(bookingPlan, PaymentGatewayResponse.unknown());
