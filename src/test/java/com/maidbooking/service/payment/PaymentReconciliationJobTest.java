@@ -18,6 +18,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -53,6 +54,8 @@ class PaymentReconciliationJobTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(reconciliationJob, "reconcileOnlyOlderThan", Duration.ofMinutes(5));
+        ReflectionTestUtils.setField(reconciliationJob, "maxPendingAge", Duration.ofMinutes(30));
+        stuckPayment.setCreatedAt(LocalDateTime.now().minusMinutes(10));
         stuckPayment.setId(12L);
         stuckPayment.setAmount(BigDecimal.valueOf(500));
         stuckPayment.setMethod(PaymentMethod.UPI);
@@ -64,18 +67,18 @@ class PaymentReconciliationJobTest {
 
     @Test
     void asksTheGatewayForTheStatusInsteadOfPayingAgain() {
-        when(processor.checkStatus(12L)).thenReturn(PaymentGatewayResponse.unknown());
+        when(processor.fetchStatus(12L)).thenReturn(PaymentGatewayResponse.unknown());
 
         reconciliationJob.reconcileStuckPayments();
 
-        verify(processor).checkStatus(12L);
+        verify(processor).fetchStatus(12L);
         verify(processor, never()).initiatePayment(any());
     }
 
     @Test
     void passesTheGatewayAnswerOnEvenWhenItIsStillPending() {
         PaymentGatewayResponse stillPending = PaymentGatewayResponse.unknown();
-        when(processor.checkStatus(12L)).thenReturn(stillPending);
+        when(processor.fetchStatus(12L)).thenReturn(stillPending);
 
         reconciliationJob.reconcileStuckPayments();
 
@@ -86,11 +89,33 @@ class PaymentReconciliationJobTest {
     void completesAStuckRefundAsARefund() {
         PaymentGatewayResponse charged = new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-1");
         stuckPayment.setType(PaymentType.REFUND);
-        when(processor.checkStatus(12L)).thenReturn(charged);
+        when(processor.fetchStatus(12L)).thenReturn(charged);
 
         reconciliationJob.reconcileStuckPayments();
 
         verify(refundPaymentService).completeRefundPayment(12L, charged);
         verify(bookingPaymentService, never()).completeBookingPayment(any(), any());
+    }
+
+    @Test
+    void leavesAPaymentStillPendingAfterTheMaxAgeForAPerson() {
+        stuckPayment.setCreatedAt(LocalDateTime.now().minusMinutes(31));
+        when(processor.fetchStatus(12L)).thenReturn(PaymentGatewayResponse.unknown());
+
+        reconciliationJob.reconcileStuckPayments();
+
+        verify(bookingPaymentService, never()).completeBookingPayment(any(), any());
+        verify(refundPaymentService, never()).completeRefundPayment(any(), any());
+    }
+
+    @Test
+    void savesTheAnswerOfAnOldPaymentTheGatewaySettled() {
+        PaymentGatewayResponse charged = new PaymentGatewayResponse(PaymentStatus.SUCCESS, "MOCK-2");
+        stuckPayment.setCreatedAt(LocalDateTime.now().minusMinutes(31));
+        when(processor.fetchStatus(12L)).thenReturn(charged);
+
+        reconciliationJob.reconcileStuckPayments();
+
+        verify(bookingPaymentService).completeBookingPayment(12L, charged);
     }
 }

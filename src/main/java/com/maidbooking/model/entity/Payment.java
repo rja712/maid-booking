@@ -1,8 +1,8 @@
 package com.maidbooking.model.entity;
 
-import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentMethod;
 import com.maidbooking.model.enums.PaymentStatus;
+import com.maidbooking.model.enums.PaymentType;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;

@@ -1,8 +1,8 @@
 package com.maidbooking.repository;
 
 import com.maidbooking.model.entity.Payment;
-import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentStatus;
+import com.maidbooking.model.enums.PaymentType;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;

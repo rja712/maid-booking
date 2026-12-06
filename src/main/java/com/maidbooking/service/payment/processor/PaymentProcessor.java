@@ -10,6 +10,5 @@ public abstract class PaymentProcessor {
 
     public abstract PaymentGatewayResponse initiatePayment(PaymentGatewayRequest request);
 
-    public abstract PaymentGatewayResponse checkStatus(Long paymentId);
+    public abstract PaymentGatewayResponse fetchStatus(Long paymentId);
 }
-

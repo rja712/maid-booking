@@ -1,7 +1,6 @@
 package com.maidbooking.service.payment;
 
 import com.maidbooking.model.entity.Payment;
-import com.maidbooking.model.enums.PaymentType;
 import com.maidbooking.model.enums.PaymentStatus;
 import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.PaymentRepository;
@@ -29,6 +28,9 @@ public class PaymentReconciliationJob {
     @Value("${booking.payment.reconcile-only-older-than}")
     private Duration reconcileOnlyOlderThan;
 
+    @Value("${booking.payment.max-pending-age}")
+    private Duration maxPendingAge;
+
     @Scheduled(fixedDelayString = "${booking.payment.reconcile-interval}")
     public void reconcileStuckPayments() {
 
@@ -37,15 +39,24 @@ public class PaymentReconciliationJob {
 
         for (Payment payment : stuckPayments) {
             try {
-                PaymentGatewayResponse paymentGatewayResponse = processorFactory
+
+                PaymentGatewayResponse gatewayResponse = processorFactory
                         .processorFor(payment.getMethod())
-                        .checkStatus(payment.getId());
+                        .fetchStatus(payment.getId());
 
-                switch (payment.getType()){
-                    case REFUND -> refundPaymentService.completeRefundPayment(payment.getId(), paymentGatewayResponse);
-                    case BOOKING -> bookingPaymentService.completeBookingPayment(payment.getId(), paymentGatewayResponse);
+                LocalDateTime giveUpBefore = LocalDateTime.now().minus(maxPendingAge);
+                boolean isStillPending = gatewayResponse.status() == PaymentStatus.PENDING;
+                boolean isTooOld = payment.getCreatedAt().isBefore(giveUpBefore);
+
+                if (isStillPending && isTooOld) {
+                    log.error("Payment pending too long, needs manual check. paymentId={}", payment.getId());
+                } else {
+
+                    switch (payment.getType()) {
+                        case REFUND -> refundPaymentService.completeRefundPayment(payment.getId(), gatewayResponse);
+                        case BOOKING -> bookingPaymentService.completeBookingPayment(payment.getId(), gatewayResponse);
+                    }
                 }
-
             } catch (RuntimeException exception) {
                 log.warn("Reconcile failed. paymentId={}", payment.getId(), exception);
             }

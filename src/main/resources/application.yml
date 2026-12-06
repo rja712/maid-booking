@@ -46,4 +46,5 @@ booking:
     job-interval: 1m
   payment:
     reconcile-only-older-than: 5m
+    max-pending-age: 30m
     reconcile-interval: 1m

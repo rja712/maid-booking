@@ -20,7 +20,7 @@ public class UpiPaymentProcessor extends PaymentProcessor {
     }
 
     @Override
-    public PaymentGatewayResponse checkStatus(Long paymentId) {
+    public PaymentGatewayResponse fetchStatus(Long paymentId) {
         return MockPaymentGateway.checkStatus(paymentId);
     }
 }

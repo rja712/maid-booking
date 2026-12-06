@@ -181,7 +181,7 @@ Booking and search both use this same rule.
 
 | Job | Every | What it does |
 |---|---|---|
-| PaymentReconciliationJob | 1 min | Checks the gateway status of PENDING payments older than 5 minutes. |
+| PaymentReconciliationJob | 1 min | Checks the gateway status of PENDING payments older than 5 minutes. A payment still PENDING after 30 minutes is logged as an error for a person to check. It stays PENDING. |
 | RefundProcessingJob | 1 min | Pays out PENDING refunds |
 
 ### Where to plug in new things
@@ -211,6 +211,7 @@ All in `application.yml`.
 | booking.pricing.weekend-surcharge-percent | 20 | Extra on Saturday and Sunday |
 | booking.refund.policy | time-based | time-based or full |
 | booking.refund.full-refund-before | 24h | Cancel before this for a full refund |
+| booking.payment.max-pending-age | 30m | A payment still PENDING after this is logged as an error. Nothing is changed; a person must check it |
 | booking.payment.reconcile-only-older-than | 5m | Job leaves younger PENDING payments alone, so it does not race the live payment call |
 
 ## Do
