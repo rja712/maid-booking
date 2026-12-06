@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
@@ -62,7 +63,7 @@ class RefundProcessingJobTest {
 
     @Test
     void createsSendsAndCompletesTheRefundPayment() {
-        when(refundPaymentService.createRefundPayment(70L)).thenReturn(refundPayment());
+        when(refundPaymentService.createRefundPayment(70L)).thenReturn(Optional.of(refundPayment()));
 
         refundProcessingJob.processPendingRefunds();
 
@@ -70,6 +71,16 @@ class RefundProcessingJobTest {
         order.verify(refundPaymentService).createRefundPayment(70L);
         order.verify(processor).initiatePayment(new PaymentGatewayRequest(50L, BigDecimal.valueOf(250)));
         order.verify(refundPaymentService).completeRefundPayment(50L, CHARGED);
+    }
+
+    @Test
+    void skipsARefundAnotherRunAlreadyClaimed() {
+        when(refundPaymentService.createRefundPayment(70L)).thenReturn(Optional.empty());
+
+        refundProcessingJob.processPendingRefunds();
+
+        verify(processor, never()).initiatePayment(any());
+        verify(refundPaymentService, never()).completeRefundPayment(any(), any());
     }
 
     @Test

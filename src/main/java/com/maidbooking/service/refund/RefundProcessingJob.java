@@ -14,6 +14,7 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
+import java.util.Optional;
 
 @Slf4j
 @Component
@@ -31,7 +32,12 @@ public class RefundProcessingJob {
 
         for (Refund refund : pendingRefunds) {
             try {
-                Payment refundPayment = refundPaymentService.createRefundPayment(refund.getId());
+                Optional<Payment> createdRefundPayment = refundPaymentService.createRefundPayment(refund.getId());
+                if (createdRefundPayment.isEmpty()) {
+                    continue;
+                }
+
+                Payment refundPayment = createdRefundPayment.get();
                 PaymentGatewayRequest gatewayRequest = new PaymentGatewayRequest(refundPayment.getId(), refundPayment.getAmount());
                 PaymentGatewayResponse paymentGatewayResponse = processorFactory.processorFor(refundPayment.getMethod()).initiatePayment(gatewayRequest);
                 refundPaymentService.completeRefundPayment(refundPayment.getId(), paymentGatewayResponse);

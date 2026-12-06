@@ -69,7 +69,7 @@ class RefundPaymentServiceTest {
     void createsTheRefundPaymentAsRefundTypeWithTheOriginalMethod() {
         when(paymentRepository.findByBookingPlanIdAndTypeAndStatus(PLAN_ID, PaymentType.BOOKING, PaymentStatus.SUCCESS)).thenReturn(Optional.of(bookingPayment()));
 
-        Payment refundPayment = refundPaymentService.createRefundPayment(70L);
+        Payment refundPayment = refundPaymentService.createRefundPayment(70L).orElseThrow();
 
         assertThat(refundPayment.getType()).isEqualTo(PaymentType.REFUND);
         assertThat(refundPayment.getMethod()).isEqualTo(PaymentMethod.CARD);
@@ -80,12 +80,12 @@ class RefundPaymentServiceTest {
     }
 
     @Test
-    void cannotPayARefundThatIsNotPending() {
+    void refundClaimedByAnotherRunIsSkippedQuietly() {
         when(refundRepository.updateStatusIfCurrent(70L, RefundStatus.PENDING, RefundStatus.PAYMENT_IN_PROGRESS)).thenReturn(0);
 
-        assertThatThrownBy(() -> refundPaymentService.createRefundPayment(70L))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessage("refund 70 is not PENDING, only PENDING refunds can be paid");
+        Optional<Payment> refundPayment = refundPaymentService.createRefundPayment(70L);
+
+        assertThat(refundPayment).isEmpty();
         verify(paymentRepository, never()).save(any());
     }
 

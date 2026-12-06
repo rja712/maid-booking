@@ -34,24 +34,23 @@ public class PaymentReconciliationJob {
     @Scheduled(fixedDelayString = "${booking.payment.reconcile-interval}")
     public void reconcileStuckPayments() {
 
-        LocalDateTime stuckBefore = LocalDateTime.now().minus(reconcileOnlyOlderThan);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime stuckBefore = now.minus(reconcileOnlyOlderThan);
+        LocalDateTime giveUpBefore = now.minus(maxPendingAge);
         List<Payment> stuckPayments = paymentRepository.findByStatusAndCreatedAtBefore(PaymentStatus.PENDING, stuckBefore);
 
         for (Payment payment : stuckPayments) {
             try {
-
                 PaymentGatewayResponse gatewayResponse = processorFactory
                         .processorFor(payment.getMethod())
                         .fetchStatus(payment.getId());
 
-                LocalDateTime giveUpBefore = LocalDateTime.now().minus(maxPendingAge);
                 boolean isStillPending = gatewayResponse.status() == PaymentStatus.PENDING;
                 boolean isTooOld = payment.getCreatedAt().isBefore(giveUpBefore);
 
                 if (isStillPending && isTooOld) {
                     log.error("Payment pending too long, needs manual check. paymentId={}", payment.getId());
                 } else {
-
                     switch (payment.getType()) {
                         case REFUND -> refundPaymentService.completeRefundPayment(payment.getId(), gatewayResponse);
                         case BOOKING -> bookingPaymentService.completeBookingPayment(payment.getId(), gatewayResponse);

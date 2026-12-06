@@ -10,9 +10,13 @@ import com.maidbooking.model.response.PaymentGatewayResponse;
 import com.maidbooking.repository.PaymentRepository;
 import com.maidbooking.repository.RefundRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.util.Optional;
+
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class RefundPaymentService {
@@ -21,7 +25,7 @@ public class RefundPaymentService {
     private final RefundRepository refundRepository;
     private final TransactionTemplate transactionTemplate;
 
-    public Payment createRefundPayment(Long refundId) {
+    public Optional<Payment> createRefundPayment(Long refundId) {
         return transactionTemplate.execute(status -> {
 
             Refund refund = refundRepository.findById(refundId)
@@ -30,7 +34,8 @@ public class RefundPaymentService {
             int claimedRows = refundRepository.updateStatusIfCurrent(refundId, RefundStatus.PENDING, RefundStatus.PAYMENT_IN_PROGRESS);
 
             if (claimedRows == 0) {
-                throw new IllegalStateException("refund " + refundId + " is not PENDING, only PENDING refunds can be paid");
+                log.debug("Refund already claimed. refundId={}", refundId);
+                return Optional.empty();
             }
 
             Payment bookingPayment = paymentRepository
@@ -41,7 +46,7 @@ public class RefundPaymentService {
             refund.setPaymentId(refundPayment.getId());
             refund.setStatus(RefundStatus.PAYMENT_IN_PROGRESS);
 
-            return refundPayment;
+            return Optional.of(refundPayment);
         });
     }
 
