@@ -152,16 +152,16 @@ class CancellationFlowTest {
     }
 
     @Test
-    void savesOneRefundPerVisitAndProcessingPaysThemOut() throws Exception {
+    void savesOneRefundForTheWholeCancelAndProcessingPaysItOut() throws Exception {
         long maidId = onboardMaid();
         JsonNode plan = bookAndPay(recurringWeekdays(maidId));
         long bookingPlanId = plan.get("id").asLong();
 
         cancel(new CancelBookingRequest(CancellationScope.WHOLE_PLAN, bookingPlanId)).andExpect(status().isOk());
 
-        assertThat(refundsOf(bookingPlanId)).hasSize(5);
+        assertThat(refundsOf(bookingPlanId)).hasSize(1);
         assertThat(refundsOf(bookingPlanId)).extracting(Refund::getStatus).containsOnly(RefundStatus.PENDING);
-        assertThat(refundsOf(bookingPlanId)).extracting(Refund::getBookingVisitId).doesNotHaveDuplicates();
+        assertThat(refundsOf(bookingPlanId).get(0).getBookingVisitIds()).hasSize(5).doesNotHaveDuplicates();
         assertThat(refundsOf(bookingPlanId)).extracting(Refund::getQueuedAt).containsOnlyNulls();
 
         for (Refund refund : refundsOf(bookingPlanId)) {
@@ -171,7 +171,7 @@ class CancellationFlowTest {
         for (Refund refund : refundsOf(bookingPlanId)) {
             Payment refundPayment = paymentRepository.findById(refund.getPaymentId()).orElseThrow();
             assertThat(refundPayment.getType()).isEqualTo(PaymentType.REFUND);
-            assertThat(refundPayment.getAmount()).isEqualByComparingTo("250");
+            assertThat(refundPayment.getAmount()).isEqualByComparingTo("1250");
             assertThat(refundPayment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
         }
         assertThat(refundsOf(bookingPlanId)).extracting(Refund::getStatus).containsOnly(RefundStatus.REFUNDED);

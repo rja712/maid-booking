@@ -25,6 +25,7 @@ import org.springframework.transaction.support.TransactionCallback;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -177,7 +178,7 @@ class RefundPaymentServiceTest {
         bookingPlan.setId(PLAN_ID);
         BookingVisit bookingVisit = new BookingVisit();
         bookingVisit.setId(11L);
-        Refund pendingRefund = new Refund(bookingPlan, bookingVisit, BigDecimal.valueOf(250));
+        Refund pendingRefund = new Refund(bookingPlan, List.of(bookingVisit), BigDecimal.valueOf(250));
         pendingRefund.setId(70L);
         return pendingRefund;
     }

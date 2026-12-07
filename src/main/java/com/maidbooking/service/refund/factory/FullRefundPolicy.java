@@ -5,7 +5,9 @@ import com.maidbooking.model.entity.BookingVisit;
 import com.maidbooking.model.entity.Refund;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Component
 public class FullRefundPolicy implements RefundPolicy {
@@ -16,7 +18,12 @@ public class FullRefundPolicy implements RefundPolicy {
     }
 
     @Override
-    public Refund refundFor(BookingPlan bookingPlan, BookingVisit visit, LocalDateTime cancelledAt) {
-        return new Refund(bookingPlan, visit, visit.getAmount());
+    public Refund refundFor(BookingPlan bookingPlan, List<BookingVisit> visits, LocalDateTime cancelledAt) {
+
+        BigDecimal refundAmount = visits.stream()
+                .map(BookingVisit::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return new Refund(bookingPlan, visits, refundAmount);
     }
 }

@@ -135,7 +135,7 @@ Three booking types:
 - Only `CONFIRMED` plans can be cancelled. A `TERMINATED` plan gives 409.
 - The cancelled slot is free again right away. Anyone can book it.
 - Cancelling the same visit again is fine while the plan is `CONFIRMED`. It just cancels nothing.
-- Refund is not paid in the same call. One PENDING refund row is saved per visit. The cancel touches only the database. A relay job then queues it, and a subscriber pays it. See "Refund outbox" below.
+- Refund is not paid in the same call. One PENDING refund is saved per cancel, for the whole plan. It lists the cancelled visit ids (table `refund_visit`) and holds the total amount. A visit id is unique there, so one visit can never be refunded twice. The cancel touches only the database. A relay job then queues it, and a subscriber pays it. See "Refund outbox" below.
 
 Refund policy: full refund if you cancel 24 hours or more before the visit, 50% after that.
 

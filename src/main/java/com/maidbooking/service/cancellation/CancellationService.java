@@ -84,31 +84,21 @@ public class CancellationService {
             bookingPlan.setStatus(BookingPlanStatus.TERMINATED);
         }
 
-        List<Refund> refundList = cancelVisitList.stream()
-                .map(visit -> refundPolicy.refundFor(bookingPlan, visit, currentDateTime))
-                .filter(refund -> refund.getAmount().compareTo(BigDecimal.ZERO) > 0)
-                .toList();
+        Refund refund = refundPolicy.refundFor(bookingPlan, cancelVisitList, currentDateTime);
+        List<Long> cancelledVisitIds = getCancelVisitIdList(cancelVisitList);
 
-        if (refundList.isEmpty()) {
-            return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), getCancelVisitIdList(cancelVisitList), BigDecimal.ZERO);
+        boolean nothingToRefund = refund.getAmount().compareTo(BigDecimal.ZERO) == 0;
+        if (nothingToRefund) {
+            return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), cancelledVisitIds, BigDecimal.ZERO);
         }
 
-        refundRepository.saveAll(refundList);
+        refundRepository.save(refund);
 
-        List<Long> cancelledVisitIds = getCancelVisitIdList(cancelVisitList);
-        BigDecimal refundAmount = calculateTotalRefundAmount(refundList);
-
-        return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), cancelledVisitIds, refundAmount);
+        return new CancelBookingResponse(bookingPlanId, bookingPlan.getStatus(), cancelledVisitIds, refund.getAmount());
     }
 
     private List<Long> getCancelVisitIdList(List<BookingVisit> cancelVisitList) {
         return cancelVisitList.stream().map(BookingVisit::getId).toList();
-    }
-
-    private BigDecimal calculateTotalRefundAmount(List<Refund> refunds) {
-        return refunds.stream()
-                .map(Refund::getAmount)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private void lockMaidRow(Long maidId) {

@@ -93,15 +93,7 @@ class CancellationServiceTest {
         lenient().when(maidRepository.findWithLockById(any())).thenReturn(Optional.of(new Maid()));
         lenient().when(transactionTemplate.execute(any())).thenAnswer(invocation -> invocation.<TransactionCallback<?>>getArgument(0).doInTransaction(null));
         lenient().when(refundPolicyFactory.refundPolicy()).thenReturn(refundPolicy);
-        lenient().when(refundPolicy.refundFor(any(), any(), any())).thenAnswer(refundOf(BigDecimal.valueOf(250)));
-        lenient().when(refundRepository.saveAll(any())).thenAnswer(invocation -> {
-            List<Refund> refunds = invocation.getArgument(0);
-            long nextId = 70L;
-            for (Refund refund : refunds) {
-                refund.setId(nextId++);
-            }
-            return refunds;
-        });
+        lenient().when(refundPolicy.refundFor(any(), any(), any())).thenAnswer(refundOf(BigDecimal.valueOf(500)));
     }
 
     @Test
@@ -170,27 +162,25 @@ class CancellationServiceTest {
     }
 
     @Test
-    void savesOnePendingRefundPerCancelledVisitAndReturnsTheTotal() {
+    void savesOnePendingRefundForAllCancelledVisitsAndReturnsItsAmount() {
         givenPlan(BookingPlanStatus.CONFIRMED, pastVisit, nextWeekVisit, twoWeeksVisit);
 
         CancelBookingResponse response = cancellationService.cancel(wholePlan());
 
-        assertThat(savedRefunds()).extracting(Refund::getBookingVisitId).containsExactly(11L, 12L);
-        assertThat(savedRefunds()).extracting(Refund::getBookingPlanId).containsOnly(PLAN_ID);
-        assertThat(savedRefunds()).extracting(Refund::getStatus).containsOnly(RefundStatus.PENDING);
+        assertThat(savedRefund().getBookingVisitIds()).containsExactly(11L, 12L);
+        assertThat(savedRefund().getBookingPlanId()).isEqualTo(PLAN_ID);
+        assertThat(savedRefund().getStatus()).isEqualTo(RefundStatus.PENDING);
         assertThat(response.refundAmount()).isEqualByComparingTo("500");
         assertThat(response.bookingPlanId()).isEqualTo(PLAN_ID);
     }
 
     @Test
-    void skipsVisitsWithNothingToRefund() {
-        givenPlan(BookingPlanStatus.CONFIRMED, nextWeekVisit, twoWeeksVisit);
-        doAnswer(refundOf(BigDecimal.ZERO)).when(refundPolicy).refundFor(any(), eq(nextWeekVisit), any());
+    void asksThePolicyOnceWithEveryCancelledVisit() {
+        BookingPlan bookingPlan = givenPlan(BookingPlanStatus.CONFIRMED, pastVisit, nextWeekVisit, twoWeeksVisit);
 
-        CancelBookingResponse response = cancellationService.cancel(wholePlan());
+        cancellationService.cancel(wholePlan());
 
-        assertThat(savedRefunds()).extracting(Refund::getBookingVisitId).containsExactly(12L);
-        assertThat(response.refundAmount()).isEqualByComparingTo("250");
+        verify(refundPolicy).refundFor(eq(bookingPlan), eq(List.of(nextWeekVisit, twoWeeksVisit)), any());
     }
 
     @Test
@@ -201,7 +191,7 @@ class CancellationServiceTest {
         CancelBookingResponse response = cancellationService.cancel(wholePlan());
 
         assertThat(response.refundAmount()).isEqualByComparingTo("0");
-        verify(refundRepository, never()).saveAll(any());
+        verify(refundRepository, never()).save(any());
     }
 
     @Test
@@ -213,7 +203,7 @@ class CancellationServiceTest {
         InOrder order = inOrder(lockProvider, maidRepository, refundRepository);
         order.verify(lockProvider).lock(LOCK_KEY);
         order.verify(maidRepository).findWithLockById(1L);
-        order.verify(refundRepository).saveAll(any());
+        order.verify(refundRepository).save(any());
         order.verify(lockProvider).unlock(LOCK_KEY);
     }
 
@@ -291,7 +281,7 @@ class CancellationServiceTest {
         assertThat(response.cancelledVisitIds()).containsExactly(12L);
         assertThat(nextWeekVisit.getStatus()).isEqualTo(BookingVisitStatus.BOOKED);
         assertThat(bookingPlan.getStatus()).isEqualTo(BookingPlanStatus.CONFIRMED);
-        assertThat(savedRefunds()).extracting(Refund::getBookingVisitId).containsExactly(12L);
+        assertThat(savedRefund().getBookingVisitIds()).containsExactly(12L);
     }
 
     @Test
@@ -308,11 +298,10 @@ class CancellationServiceTest {
         return invocation -> new Refund(invocation.getArgument(0), invocation.getArgument(1), amount);
     }
 
-    @SuppressWarnings("unchecked")
-    private List<Refund> savedRefunds() {
-        ArgumentCaptor<List<Refund>> savedRefunds = ArgumentCaptor.forClass(List.class);
-        verify(refundRepository).saveAll(savedRefunds.capture());
-        return savedRefunds.getValue();
+    private Refund savedRefund() {
+        ArgumentCaptor<Refund> savedRefund = ArgumentCaptor.forClass(Refund.class);
+        verify(refundRepository).save(savedRefund.capture());
+        return savedRefund.getValue();
     }
 
     private BookingPlan givenPlan(BookingPlanStatus status, BookingVisit... visits) {

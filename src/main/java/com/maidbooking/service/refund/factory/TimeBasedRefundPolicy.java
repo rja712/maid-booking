@@ -10,6 +10,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Component
 public class TimeBasedRefundPolicy implements RefundPolicy {
@@ -25,16 +26,24 @@ public class TimeBasedRefundPolicy implements RefundPolicy {
     }
 
     @Override
-    public Refund refundFor(BookingPlan bookingPlan, BookingVisit visit, LocalDateTime cancelledAt) {
+    public Refund refundFor(BookingPlan bookingPlan, List<BookingVisit> visits, LocalDateTime cancelledAt) {
+
+        BigDecimal refundAmount = visits.stream()
+                .map(visit -> refundAmountFor(visit, cancelledAt))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        return new Refund(bookingPlan, visits, refundAmount);
+    }
+
+    private BigDecimal refundAmountFor(BookingVisit visit, LocalDateTime cancelledAt) {
 
         LocalDateTime fullRefundDeadline = visit.getStartTime().minus(fullRefundBefore);
         boolean isCancelledEarly = !cancelledAt.isAfter(fullRefundDeadline);
 
         if (isCancelledEarly) {
-            return new Refund(bookingPlan, visit, visit.getAmount());
+            return visit.getAmount();
         }
 
-        BigDecimal halfAmount = visit.getAmount().multiply(HALF).setScale(2, RoundingMode.HALF_UP);
-        return new Refund(bookingPlan, visit, halfAmount);
+        return visit.getAmount().multiply(HALF).setScale(2, RoundingMode.HALF_UP);
     }
 }

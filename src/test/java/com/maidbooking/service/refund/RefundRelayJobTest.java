@@ -113,7 +113,7 @@ class RefundRelayJobTest {
         bookingPlan.setId(3L);
         BookingVisit bookingVisit = new BookingVisit();
         bookingVisit.setId(refundId);
-        Refund pendingRefund = new Refund(bookingPlan, bookingVisit, BigDecimal.valueOf(250));
+        Refund pendingRefund = new Refund(bookingPlan, List.of(bookingVisit), BigDecimal.valueOf(250));
         pendingRefund.setId(refundId);
         return pendingRefund;
     }
